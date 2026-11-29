@@ -562,9 +562,7 @@ class _HomePageState extends State<HomePage> {
         // ========================================================
         body: SafeArea(
           child: _isLoading
-              ? const Center(
-                  child: CircularProgressIndicator(color: primaryBlue),
-                )
+              ? const Center(child: CitiSenseLoadingView())
               : _errorMessage != null
               ? _buildErrorPage()
               : IndexedStack(index: _selectedIndex, children: pages),
