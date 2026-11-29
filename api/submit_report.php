@@ -470,8 +470,107 @@ function generateNextID(
 
 
 // ============================================================
+// DUPLICATE (RETRY) CHECK HELPERS
+// ============================================================
+
+function findRecentSameReport(
+    mysqli $conn,
+    string $userID,
+    string $categoryID,
+    string $description,
+    float $latitude,
+    float $longitude,
+    string $tmpFile,
+    string $uploadDirectory
+): ?array {
+
+    $stmt = $conn->prepare("
+        SELECT
+            r.reportID,
+            r.locationID,
+            ri.imagesID,
+            ri.imagePath
+        FROM reports r
+        JOIN location l
+            ON l.locationID = r.locationID
+        JOIN reportimages ri
+            ON ri.reportID = r.reportID
+        WHERE r.userID = ?
+          AND r.categoryID = ?
+          AND r.description = ?
+          AND r.dateReported >= NOW() - INTERVAL 10 MINUTE
+          AND ABS(l.latitude - ?) < 0.00001
+          AND ABS(l.longitude - ?) < 0.00001
+        ORDER BY r.dateReported DESC
+    ");
+
+    if (!$stmt) {
+        return null;
+    }
+
+    $stmt->bind_param(
+        "sssdd",
+        $userID,
+        $categoryID,
+        $description,
+        $latitude,
+        $longitude
+    );
+    $stmt->execute();
+    $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+
+    if (!$rows) {
+        return null;
+    }
+
+    $newPhoto = @md5_file($tmpFile);
+    if ($newPhoto === false) {
+        return null;
+    }
+
+    foreach ($rows as $row) {
+        $savedFile = rtrim($uploadDirectory, "/\\") .
+            DIRECTORY_SEPARATOR .
+            basename((string) $row["imagePath"]);
+
+        if (is_file($savedFile) && md5_file($savedFile) === $newPhoto) {
+            return [
+                "reportID" => $row["reportID"],
+                "locationID" => $row["locationID"],
+                "imagesID" => $row["imagesID"],
+                "imagePath" => $row["imagePath"]
+            ];
+        }
+    }
+
+    return null;
+}
+
+function releaseSubmitLock(mysqli $conn, string $lockName): void
+{
+    $stmt = $conn->prepare('SELECT RELEASE_LOCK(?)');
+    if ($stmt) {
+        $stmt->bind_param('s', $lockName);
+        $stmt->execute();
+        $stmt->close();
+    }
+}
+
+
+// ============================================================
 // START DATABASE TRANSACTION
 // ============================================================
+
+// One submission per resident at a time, so a retry that arrives while
+// the first attempt is still saving waits for it (see the duplicate check).
+$submitLock = 'citisense_submit_' . $userID;
+$lockStmt = $conn->prepare('SELECT GET_LOCK(?, 15)');
+if ($lockStmt) {
+    $lockStmt->bind_param('s', $submitLock);
+    $lockStmt->execute();
+    $lockStmt->close();
+}
 
 $conn->begin_transaction();
 
@@ -567,6 +666,44 @@ try {
                 "Failed to create image upload directory."
             );
         }
+    }
+
+
+    // --------------------------------------------------------
+    // SAME REPORT SENT AGAIN?
+    // If the connection drops after the report was saved, the app
+    // shows an error and the resident tries again. The same resident,
+    // category, description, location and photo within 10 minutes is
+    // that retry: return the saved report (and its original time)
+    // instead of saving a second one.
+    // --------------------------------------------------------
+
+    $existing = findRecentSameReport(
+        $conn,
+        $userID,
+        $categoryID,
+        $description,
+        (float) $latitude,
+        (float) $longitude,
+        $tmpFile,
+        $uploadDirectory
+    );
+
+    if ($existing !== null) {
+        $conn->rollback();
+
+        echo json_encode([
+            "success" => true,
+            "message" => "Report submitted successfully.",
+            "data" => $existing + [
+                "address" => $address,
+                "alreadySubmitted" => true
+            ]
+        ]);
+
+        releaseSubmitLock($conn, $submitLock);
+        $conn->close();
+        exit;
     }
 
 
@@ -893,6 +1030,7 @@ try {
 // CLOSE CONNECTION
 // ============================================================
 
+releaseSubmitLock($conn, $submitLock);
 $conn->close();
 
 ?>
