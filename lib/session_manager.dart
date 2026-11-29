@@ -12,6 +12,7 @@ import 'package:citisense/landing.dart';
 import 'package:citisense/live_updates.dart';
 import 'package:citisense/login.dart';
 import 'package:citisense/notification_router.dart';
+import 'package:citisense/unread_notifications.dart';
 
 /// Lets code outside widgets (push notifications, expired sessions)
 /// navigate.
@@ -111,6 +112,7 @@ class SessionManager {
     final token = AuthSession.token;
 
     LiveUpdates.instance.stop();
+    UnreadNotifications.clear();
     NotificationRouter.detach();
 
     if (token != null) {
@@ -152,6 +154,7 @@ class SessionManager {
     _handlingExpiry = true;
     try {
       LiveUpdates.instance.stop();
+      UnreadNotifications.clear();
       NotificationRouter.detach();
       await AuthSession.clear();
       _showLogin();

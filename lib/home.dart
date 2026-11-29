@@ -18,6 +18,7 @@ import 'package:citisense/settings_page.dart';
 import 'package:citisense/ui_components.dart';
 import 'package:citisense/my_reports.dart';
 import 'package:citisense/notification_page.dart';
+import 'package:citisense/unread_notifications.dart';
 
 class HomePage extends StatefulWidget {
   // ============================================================
@@ -576,49 +577,72 @@ class _HomePageState extends State<HomePage> {
           decoration: const BoxDecoration(
             border: Border(top: BorderSide(color: AppColors.divider)),
           ),
-          child: BottomNavigationBar(
-            currentIndex: _selectedIndex,
-            onTap: _onItemTapped,
-            type: BottomNavigationBarType.fixed,
-            backgroundColor: Colors.white,
-            selectedItemColor: AppColors.primary,
-            unselectedItemColor: textGrey,
-            selectedFontSize: 12,
-            unselectedFontSize: 12,
-            selectedLabelStyle: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontFamily: appHeadingFontFamily,
+          // Rebuilt when the unread notification count changes.
+          child: ValueListenableBuilder<int>(
+            valueListenable: UnreadNotifications.count,
+            builder: (context, unread, _) => BottomNavigationBar(
+              currentIndex: _selectedIndex,
+              onTap: _onItemTapped,
+              type: BottomNavigationBarType.fixed,
+              backgroundColor: Colors.white,
+              selectedItemColor: AppColors.primary,
+              unselectedItemColor: textGrey,
+              selectedFontSize: 12,
+              unselectedFontSize: 12,
+              selectedLabelStyle: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontFamily: appHeadingFontFamily,
+              ),
+              unselectedLabelStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontFamily: appHeadingFontFamily,
+              ),
+              elevation: 0,
+              items: [
+                const BottomNavigationBarItem(
+                  icon: Icon(Icons.home_outlined),
+                  activeIcon: Icon(Icons.home),
+                  label: 'Home',
+                ),
+                const BottomNavigationBarItem(
+                  icon: Icon(Icons.assignment_outlined),
+                  activeIcon: Icon(Icons.assignment),
+                  label: 'My Reports',
+                ),
+                BottomNavigationBarItem(
+                  icon: _withUnreadBadge(Icons.notifications_none, unread),
+                  activeIcon: _withUnreadBadge(Icons.notifications, unread),
+                  label: 'Notifications',
+                  tooltip: unread > 0
+                      ? 'Notifications, $unread unread'
+                      : 'Notifications',
+                ),
+                const BottomNavigationBarItem(
+                  icon: Icon(Icons.settings_outlined),
+                  activeIcon: Icon(Icons.settings),
+                  label: 'Settings',
+                ),
+              ],
             ),
-            unselectedLabelStyle: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontFamily: appHeadingFontFamily,
-            ),
-            elevation: 0,
-            items: const [
-              BottomNavigationBarItem(
-                icon: Icon(Icons.home_outlined),
-                activeIcon: Icon(Icons.home),
-                label: 'Home',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.assignment_outlined),
-                activeIcon: Icon(Icons.assignment),
-                label: 'My Reports',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.notifications_none),
-                activeIcon: Icon(Icons.notifications),
-                label: 'Notifications',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.settings_outlined),
-                activeIcon: Icon(Icons.settings),
-                label: 'Settings',
-              ),
-            ],
           ),
         ),
       ),
+    );
+  }
+
+  /// The Notifications icon with a small unread counter (hidden at 0).
+  Widget _withUnreadBadge(IconData icon, int unread) {
+    return Badge(
+      isLabelVisible: unread > 0,
+      label: Text(unread > 99 ? '99+' : '$unread'),
+      backgroundColor: AppColors.danger,
+      textColor: Colors.white,
+      textStyle: const TextStyle(
+        fontFamily: appHeadingFontFamily,
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
+      ),
+      child: Icon(icon),
     );
   }
 

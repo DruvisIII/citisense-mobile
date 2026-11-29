@@ -4,6 +4,7 @@
 // ------------------------------------------------------------
 // POST action=list  userID, announceID
 // POST action=add   userID, announceID, message [, parentID]
+// POST action=delete userID, announceID, commentID
 // Header X-Auth-Token: session token from login.php
 //
 // Uses the admin website's announcement_comments table:
@@ -11,6 +12,9 @@
 // with 'barangay' (from the admin website). Comments the admin
 // hid are not shown, except to the resident who wrote them.
 // Only residents of the announcement's barangay can read or post.
+// Residents can delete only comments they wrote themselves (checked
+// here against the logged-in user, never trusted from the app);
+// barangay officials' and other residents' comments cannot be deleted.
 // ============================================================
 
 declare(strict_types=1);
@@ -142,6 +146,64 @@ try {
         if ($parentID > 0) {
             conversation_save_reply_link($conn, 'announcement_comment', $commentID, 'announcement_comment', $parentID);
         }
+    // ------------------------------------------------------- delete
+    } elseif ($action === 'delete') {
+        $commentID = (int) ($_POST['commentID'] ?? 0);
+
+        $stmt = $conn->prepare(
+            'SELECT senderType, senderID FROM announcement_comments
+             WHERE commentID = ? AND announceID = ? LIMIT 1'
+        );
+        $stmt->bind_param('ii', $commentID, $announceID);
+        $stmt->execute();
+        $comment = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (!$comment) {
+            comments_respond(false, 'Comment not found. It may already have been deleted.', 404);
+        }
+        // $userID is the logged-in resident (checked by citisense_require_user).
+        if ($comment['senderType'] !== 'resident' || (string) $comment['senderID'] !== $userID) {
+            comments_respond(false, 'You can only delete comments you wrote.', 403);
+        }
+
+        $conn->begin_transaction();
+        try {
+            $stmt = $conn->prepare(
+                "DELETE FROM announcement_comments
+                 WHERE commentID = ? AND announceID = ?
+                   AND senderType = 'resident' AND senderID = ?"
+            );
+            $stmt->bind_param('iis', $commentID, $announceID, $userID);
+            $stmt->execute();
+            $deleted = $stmt->affected_rows;
+            $stmt->close();
+
+            if ($deleted !== 1) {
+                throw new RuntimeException('Comment was not deleted.');
+            }
+
+            // The deleted comment is no longer a reply. Replies TO it stay
+            // and show "Replying to a comment that was removed", the same
+            // rule as messages.
+            try {
+                $stmt = $conn->prepare(
+                    "DELETE FROM message_replies
+                     WHERE itemType = 'announcement_comment' AND itemID = ?"
+                );
+                $stmt->bind_param('i', $commentID);
+                $stmt->execute();
+                $stmt->close();
+            } catch (Throwable $linkError) {
+                // No reply table (created by the admin website): nothing to remove.
+                error_log('CitiSense comment reply link not removed: ' . $linkError->getMessage());
+            }
+
+            $conn->commit();
+        } catch (Throwable $deleteError) {
+            $conn->rollback();
+            throw $deleteError;
+        }
     } elseif ($action !== 'list') {
         comments_respond(false, 'Unknown action.', 400);
     }
@@ -219,7 +281,12 @@ try {
         ];
     }
 
-    comments_respond(true, $action === 'add' ? 'Your comment was posted.' : 'Comments loaded.', 200, [
+    $doneMessage = [
+        'add' => 'Your comment was posted.',
+        'delete' => 'Comment deleted.',
+    ][$action] ?? 'Comments loaded.';
+
+    comments_respond(true, $doneMessage, 200, [
         'serverTime' => citisense_server_time($conn),
         'data' => $comments,
     ]);
