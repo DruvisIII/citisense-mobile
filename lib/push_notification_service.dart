@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Color;
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -34,7 +35,7 @@ class PushNotificationService {
     if (kIsWeb || !Platform.isAndroid || _initialized) return;
 
     const initializationSettings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('@drawable/ic_stat_citisense'),
     );
 
     // Tapping a notification shown while the app was open opens what
@@ -114,7 +115,10 @@ class PushNotificationService {
           priority: Priority.high,
           playSound: true,
           enableVibration: true,
-          icon: '@mipmap/ic_launcher',
+          // CitiSense mascot (status bar) and the full-colour badge.
+          icon: '@drawable/ic_stat_citisense',
+          color: const Color(0xFF0052D5),
+          largeIcon: const DrawableResourceAndroidBitmap('ic_citisense_logo'),
           when: when,
           showWhen: true,
         ),

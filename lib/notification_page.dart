@@ -9,6 +9,7 @@ import 'package:citisense/friendly_errors.dart';
 import 'package:citisense/app_theme.dart';
 import 'package:citisense/ui_components.dart';
 import 'package:citisense/live_updates.dart';
+import 'package:citisense/unread_notifications.dart';
 import 'package:citisense/mascot.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -41,6 +42,14 @@ class _NotificationPageState extends State<NotificationPage>
   String? errorMessage;
 
   List<Map<String, dynamic>> notifications = [];
+
+  // Increases whenever this page marks something read, so a list that was
+  // already on its way from the server (with the old read state) is not
+  // shown over the newer one.
+  int _readVersion = 0;
+
+  /// Shows the unread count on the bottom navigation bar.
+  void _publishUnread() => UnreadNotifications.updateFrom(notifications);
 
   StreamSubscription<RemoteMessage>? _foregroundMessageSubscription;
 
@@ -140,6 +149,8 @@ class _NotificationPageState extends State<NotificationPage>
       errorMessage = null;
     });
 
+    final int readVersionAtStart = _readVersion;
+
     try {
       final uri = _apiUri(
         'get_notifications.php',
@@ -188,10 +199,18 @@ class _NotificationPageState extends State<NotificationPage>
 
       if (!mounted) return;
 
+      if (readVersionAtStart != _readVersion) {
+        // Something was marked read meanwhile: load again for the
+        // up-to-date read state.
+        fetchNotifications(showLoading: false);
+        return;
+      }
+
       setState(() {
         notifications = loadedNotifications;
         isLoading = false;
       });
+      _publishUnread();
     } catch (e) {
       if (!mounted) return;
 
@@ -277,7 +296,9 @@ class _NotificationPageState extends State<NotificationPage>
         if (index != -1) {
           notifications[index]['isRead'] = true;
         }
+        _readVersion++;
       });
+      _publishUnread();
     } catch (e) {
       if (!mounted) return;
 
@@ -324,9 +345,11 @@ class _NotificationPageState extends State<NotificationPage>
         for (final item in visibleNotifications) {
           item['isRead'] = true;
         }
+        _readVersion++;
 
         isMarkingAll = false;
       });
+      _publishUnread();
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Notifications marked as read.')),
