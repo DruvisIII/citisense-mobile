@@ -69,8 +69,8 @@ try {
     sendResponse(false, 'Unable to process the Roboflow classification.', [], 500);
 }
 
-// The published workflow returns an output map whose `predictions` value
-// contains the detection list. Select its highest-confidence detection.
+// The model's `predictions` value contains the detection list.
+// Select its highest-confidence detection.
 $detections = $outputs['predictions']['predictions'] ?? [];
 if (!is_array($detections)) {
     $detections = [];
@@ -94,6 +94,8 @@ $confidence = is_array($bestDetection) ? (float) $bestDetection['confidence'] : 
 // ignores leading/trailing whitespace.
 $categoryByClass = [
     'waste accumulation' => 'Waste Accumulation',
+    // The model also has a small "garbage" class: the same kind of issue.
+    'garbage' => 'Waste Accumulation',
     'pothole' => 'Road Potholes',
 ];
 

@@ -2,9 +2,19 @@
 
 declare(strict_types=1);
 
-const ROBOFLOW_WORKSPACE = 'druviss-workspace';
-const ROBOFLOW_WORKFLOW_ID = 'citisense-stvbw-2-yolo11s-t1-vcitisense-stvbw-2-yolo11s-t1-logic';
-const ROBOFLOW_WORKFLOW_URL = 'https://serverless.roboflow.com/druviss-workspace/workflows/' . ROBOFLOW_WORKFLOW_ID;
+// ============================================================
+// CITISENSE AI MODEL (Roboflow hosted inference)
+// ------------------------------------------------------------
+// The CitiSense detection model (YOLO11n trained in Google Colab,
+// classes: pothole, waste accumulation, garbage) is hosted on
+// Roboflow in the workspace below, as version 4 of its project.
+// The private API key is read from the ROBOFLOW_API_KEY environment
+// variable and is never stored in this repository.
+// ============================================================
+
+const ROBOFLOW_WORKSPACE = 'jannahs-workspace-citisense';
+const ROBOFLOW_MODEL_ID = 'citisense-mjkzo/4';
+const ROBOFLOW_MODEL_URL = 'https://serverless.roboflow.com/' . ROBOFLOW_MODEL_ID;
 
 class RoboflowWorkflowException extends RuntimeException
 {
@@ -15,9 +25,11 @@ class RoboflowWorkflowException extends RuntimeException
 }
 
 /**
- * Run the published CitiSense Roboflow workflow on image bytes.
- * The workflow currently declares only the `image` input and no parameters.
- * Returns the first result's output map without assuming output names.
+ * Run the CitiSense model on image bytes.
+ *
+ * Returns the result in the same shape the callers have always read:
+ * ['predictions' => ['predictions' => [ {class, confidence, x, y, ...}, ... ],
+ *                    'image' => {width, height}]]
  *
  * @return array<string, mixed>
  */
@@ -31,21 +43,15 @@ function runRoboflowWorkflowImage(string $imageBytes): array
         throw new InvalidArgumentException('Image data cannot be empty.');
     }
 
-    $payload = json_encode([
-        'inputs' => [
-            'image' => [
-                'type' => 'base64',
-                'value' => base64_encode($imageBytes),
-            ],
-        ],
-    ], JSON_THROW_ON_ERROR);
+    // The hosted model takes the image as a base64 request body.
+    $payload = base64_encode($imageBytes);
 
     $maxRetries = 2;
     $retryDelays = [1, 2];
     $retryableStatuses = [408, 429, 500, 502, 503, 504];
 
     for ($attempt = 0; $attempt <= $maxRetries; $attempt++) {
-        $curl = curl_init(ROBOFLOW_WORKFLOW_URL);
+        $curl = curl_init(ROBOFLOW_MODEL_URL);
         if ($curl === false) {
             throw new RoboflowWorkflowException('Unable to initialize the Roboflow request.');
         }
@@ -55,7 +61,7 @@ function runRoboflowWorkflowImage(string $imageBytes): array
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => $payload,
             CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json',
+                'Content-Type: application/x-www-form-urlencoded',
                 'Authorization: Bearer ' . $apiKey,
             ],
             CURLOPT_CONNECTTIMEOUT => 10,
@@ -74,28 +80,23 @@ function runRoboflowWorkflowImage(string $imageBytes): array
                 throw new RoboflowWorkflowException('Roboflow returned invalid JSON.', $httpStatus);
             }
 
-            // The serverless Workflow API returns one output map per input image.
-            // Also accept an `outputs` wrapper in case the API wraps that list.
-            $results = $response['outputs'] ?? $response;
-            $firstResult = is_array($results) ? ($results[0] ?? null) : null;
-            if (!is_array($firstResult)) {
-                throw new RoboflowWorkflowException('Roboflow response did not contain a result for the uploaded image.', $httpStatus);
+            if (!is_array($response) || !isset($response['predictions']) || !is_array($response['predictions'])) {
+                throw new RoboflowWorkflowException('Roboflow response did not contain predictions for the uploaded image.', $httpStatus);
             }
 
-            return $firstResult;
+            return ['predictions' => $response];
         }
 
         $retryable = $body === false || in_array($httpStatus, $retryableStatuses, true);
         if (!$retryable || $attempt === $maxRetries) {
             $message = $body === false
                 ? 'Could not connect to Roboflow: ' . $curlError
-                : 'Roboflow workflow request failed with HTTP ' . $httpStatus . '.';
+                : 'Roboflow model request failed with HTTP ' . $httpStatus . '.';
             throw new RoboflowWorkflowException($message, $httpStatus ?: null);
         }
 
         sleep($retryDelays[$attempt]);
     }
 
-    throw new RoboflowWorkflowException('Roboflow workflow request failed.');
+    throw new RoboflowWorkflowException('Roboflow model request failed.');
 }
-

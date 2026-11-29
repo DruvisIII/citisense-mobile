@@ -53,7 +53,7 @@ if ($imageBytes === false) {
 try {
     $outputs = runRoboflowWorkflowImage($imageBytes);
     sendRoboflowResponse(true, 'Roboflow prediction successful.', [
-        'workflow' => ROBOFLOW_WORKFLOW_ID,
+        'model' => ROBOFLOW_MODEL_ID,
         'outputs' => $outputs,
     ]);
 } catch (RoboflowWorkflowException $exception) {

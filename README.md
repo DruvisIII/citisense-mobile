@@ -49,26 +49,18 @@ It also sends **"Announcement updated: …"** when an administrator edits an ann
 
 
 
-The PHP backend exposes `POST /api/predict_roboflow.php` for image predictions with the published CitiSense Roboflow Workflow. It accepts a multipart form upload with the field name `image` (JPG, PNG, or WebP; maximum 8 MB). The response returns the workflow's output map under `outputs`; the current published workflow output is named `predictions`.
+## AI model (Roboflow)
 
-Set `ROBOFLOW_API_KEY` in the PHP server process environment. Do not put the key in Flutter or commit it to this repository. For Apache on XAMPP, configure the variable for Apache itself (for example in its service environment), then restart Apache. The key is available from [Roboflow API settings](https://app.roboflow.com/settings/api).
+Report photos are analyzed by the CitiSense detection model (YOLO11n, trained in Google Colab; classes `pothole`, `waste accumulation`, `garbage`), hosted on Roboflow as `citisense-mjkzo/4` in the `jannahs-workspace-citisense` workspace. The model ID is set in `api/roboflow_workflow.php`.
 
-To test with an image, download this pothole sample and submit it to the local PHP API:
+- `POST /api/classify_image.php` (used by the app): multipart field `image` (JPG, PNG or WebP, max 8 MB). Returns the suggested category: `Road Potholes`, `Waste Accumulation`, or `Others` when nothing is detected with at least 0.70 confidence. The resident can still change it.
+- `POST /api/predict_roboflow.php`: same upload, returns the raw model predictions under `outputs`.
 
-```powershell
-Invoke-WebRequest -Uri "https://upload.wikimedia.org/wikipedia/commons/1/1d/Potholes.jpg" -OutFile "$env:TEMP\sample-potholes.jpg"
-curl.exe -X POST -F "image=@$env:TEMP\sample-potholes.jpg" http://localhost/citisense/api/predict_roboflow.php
-```
-
-The sample photo is by Matt RF Webb and is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([source](https://commons.wikimedia.org/wiki/File:Potholes.jpg)).
-
-The PHP CLI smoke test runs the same workflow request and checks that the published `predictions` output exists:
+Set `ROBOFLOW_API_KEY` to the private API key of the `jannahs-workspace-citisense` workspace in the PHP server environment (Railway: API service → Variables; XAMPP: Apache's environment, then restart Apache). Do not put the key in Flutter or commit it to this repository. The key is available from [Roboflow API settings](https://app.roboflow.com/jannahs-workspace-citisense/settings/api).
 
 ```powershell
-php api/test_roboflow_workflow.php "$env:TEMP\sample-potholes.jpg"
+curl.exe -X POST -F "image=@C:\path\to\pothole.jpg" http://localhost/citisense/api/classify_image.php
 ```
-
-The workflow declares a single `image` input and no runtime parameters. Its serverless endpoint uses bearer-header authentication and runs the latest published workflow version.
 
 ## Getting Started
 
