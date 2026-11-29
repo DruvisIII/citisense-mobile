@@ -51,10 +51,10 @@ It also sends **"Announcement updated: …"** when an administrator edits an ann
 
 ## AI model (Roboflow)
 
-Report photos are analyzed by the CitiSense detection model (YOLO11n, trained in Google Colab; classes `pothole`, `waste accumulation`, `garbage`), hosted on Roboflow as `citisense-mjkzo/4` in the `jannahs-workspace-citisense` workspace. The model ID is set in `api/roboflow_workflow.php`.
+Report photos are analyzed by the CitiSense detection model (YOLO11n, trained in Google Colab; classes `pothole`, `waste accumulation`, `garbage`), uploaded to Roboflow as version 4 of project `citisense-mjkzo` in the `jannahs-workspace-citisense` workspace, and served through its published Workflow `citisense-mjkzo-4-yolov11n-t5-vcitisense-mjkzo-4-yolov11n-t5-logic`. The workspace and workflow ID are set in `api/roboflow_workflow.php`.
 
 - `POST /api/classify_image.php` (used by the app): multipart field `image` (JPG, PNG or WebP, max 8 MB). Returns the suggested category: `Road Potholes`, `Waste Accumulation`, or `Others` when nothing is detected with at least 0.70 confidence. The resident can still change it.
-- `POST /api/predict_roboflow.php`: same upload, returns the raw model predictions under `outputs`.
+- `POST /api/predict_roboflow.php`: same upload, returns the workflow's raw output (`predictions`) under `outputs`.
 
 Set `ROBOFLOW_API_KEY` to the private API key of the `jannahs-workspace-citisense` workspace in the PHP server environment (Railway: API service → Variables; XAMPP: Apache's environment, then restart Apache). Do not put the key in Flutter or commit it to this repository. The key is available from [Roboflow API settings](https://app.roboflow.com/jannahs-workspace-citisense/settings/api).
 

@@ -69,8 +69,8 @@ try {
     sendResponse(false, 'Unable to process the Roboflow classification.', [], 500);
 }
 
-// The model's `predictions` value contains the detection list.
-// Select its highest-confidence detection.
+// The published workflow returns an output map whose `predictions` value
+// contains the detection list. Select its highest-confidence detection.
 $detections = $outputs['predictions']['predictions'] ?? [];
 if (!is_array($detections)) {
     $detections = [];
