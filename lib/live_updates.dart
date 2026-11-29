@@ -38,7 +38,8 @@ class LiveUpdates with WidgetsBindingObserver {
   StreamSubscription<RemoteMessage>? _onMessage;
   StreamSubscription<RemoteMessage>? _onOpened;
 
-  bool get _pushSupported => !kIsWeb && Platform.isAndroid;
+  bool get _pushSupported =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   /// Call after login (Home does this). Safe to call again.
   void start({required String userID, required String barangayID}) {

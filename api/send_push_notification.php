@@ -122,6 +122,14 @@ function citisense_fcm_send(string $token, string $title, string $body, array $d
                         'default_sound' => true,
                     ],
                 ],
+                // iPhone: play the notification sound (Android ignores this).
+                'apns' => [
+                    'payload' => [
+                        'aps' => [
+                            'sound' => 'default',
+                        ],
+                    ],
+                ],
                 'data' => (object) $safeData,
             ],
         ];
