@@ -11,6 +11,7 @@ if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
 }
 
 require_once "config.php";
+require_once __DIR__ . "/time_helpers.php";
 
 function sendResponse($success, $message, $data = null, $statusCode = 200)
 {
@@ -160,14 +161,16 @@ while ($row = $result->fetch_assoc()) {
         "title" => $row["title"],
         "description" => $row["description"],
         "noOfReports" => $row["noOfReports"],
-        "dateReported" => $row["dateReported"],
-        "timeline" => $row["timeline"],
+        // With the database's UTC offset, so the app shows the real
+        // submission time (Railway's MySQL runs in UTC).
+        "dateReported" => citisense_iso_time($conn, $row["dateReported"]),
+        "timeline" => citisense_iso_time($conn, $row["timeline"]),
         "latitude" => $row["latitude"],
         "longitude" => $row["longitude"],
         "address" => $row["address"],
         "imagesID" => $row["imagesID"],
         "imagePath" => $row["imagePath"],
-        "uploadedAt" => $row["uploadedAt"]
+        "uploadedAt" => citisense_iso_time($conn, $row["uploadedAt"])
     ];
 }
 
