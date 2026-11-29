@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-const ROBOFLOW_WORKSPACE = 'druviss-workspace';
-const ROBOFLOW_WORKFLOW_ID = 'citisense-stvbw-2-yolo11s-t1-vcitisense-stvbw-2-yolo11s-t1-logic';
-const ROBOFLOW_WORKFLOW_URL = 'https://serverless.roboflow.com/druviss-workspace/workflows/' . ROBOFLOW_WORKFLOW_ID;
+const ROBOFLOW_WORKSPACE = 'jannahs-workspace-citisense';
+const ROBOFLOW_WORKFLOW_ID = 'citisense-mjkzo-4-yolov11n-t5-vcitisense-mjkzo-4-yolov11n-t5-logic';
+const ROBOFLOW_WORKFLOW_URL = 'https://serverless.roboflow.com/' . ROBOFLOW_WORKSPACE . '/workflows/' . ROBOFLOW_WORKFLOW_ID;
 
 class RoboflowWorkflowException extends RuntimeException
 {

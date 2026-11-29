@@ -94,6 +94,8 @@ $confidence = is_array($bestDetection) ? (float) $bestDetection['confidence'] : 
 // ignores leading/trailing whitespace.
 $categoryByClass = [
     'waste accumulation' => 'Waste Accumulation',
+    // The model also has a small "garbage" class: the same kind of issue.
+    'garbage' => 'Waste Accumulation',
     'pothole' => 'Road Potholes',
 ];
 
