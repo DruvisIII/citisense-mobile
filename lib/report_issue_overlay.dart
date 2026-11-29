@@ -76,6 +76,16 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
 
   String? _aiMessage;
 
+  // The AI only suggests a category; the resident has the final say.
+  // _aiSuggestedCategory: what the AI suggested for the current photo.
+  // _categoryChosenByUser: the resident picked a category themselves, so a
+  // (late) AI result must never replace it.
+  String? _aiSuggestedCategory;
+  bool _categoryChosenByUser = false;
+
+  // Ignores the AI result of an earlier photo if a new one was picked.
+  int _analysisRun = 0;
+
   // Short note shown under the Location button (e.g. no GPS in photo).
   String? _locationNote;
   bool _isLocating = false;
@@ -85,6 +95,20 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
 
   // Turns on red highlights for missing fields after a submit attempt.
   bool _showMissingFields = false;
+
+  // The category field currently shows the AI's suggestion.
+  bool get _aiSelectedCategoryShown =>
+      _aiEnabled &&
+      !_categoryChosenByUser &&
+      _aiSuggestedCategory != null &&
+      _selectedCategory == _aiSuggestedCategory;
+
+  // The resident picked a different category than the AI suggested.
+  bool get _userOverrodeAi =>
+      _categoryChosenByUser &&
+      _aiSuggestedCategory != null &&
+      _selectedCategory != null &&
+      _selectedCategory != _aiSuggestedCategory;
 
   // "Others" says nothing about the problem, so it needs a description.
   bool get _descriptionRequired => _selectedCategory == 'Others';
@@ -151,6 +175,8 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
         _selectedImageBytes = imageBytes;
         _selectedImageSource = source;
         _selectedCategory = null;
+        _aiSuggestedCategory = null;
+        _categoryChosenByUser = false;
         _selectedLocation = null;
         _selectedAddress = null;
         _aiMessage = null;
@@ -548,6 +574,7 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
 
   Future<void> _analyzeImage(Uint8List imageBytes) async {
     if (!mounted) return;
+    final int run = ++_analysisRun;
 
     setState(() {
       _isAnalyzing = true;
@@ -612,10 +639,15 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
 
       final String reason = decoded['reason']?.toString().trim() ?? '';
 
-      if (!mounted) return;
+      if (!mounted || run != _analysisRun) return;
 
       setState(() {
-        _selectedCategory = normalizedCategory;
+        _aiSuggestedCategory = normalizedCategory;
+        // Fill in the suggestion only if the resident has not already
+        // chosen a category while the AI was working.
+        if (!_categoryChosenByUser) {
+          _selectedCategory = normalizedCategory;
+        }
         _aiMessage = reason.isNotEmpty
             ? 'AI suggestion: $normalizedCategory\n$reason'
             : 'AI suggestion: $normalizedCategory';
@@ -623,7 +655,7 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
     } on TimeoutException {
       debugPrint('Roboflow classification timed out.');
 
-      if (!mounted) return;
+      if (!mounted || run != _analysisRun) return;
 
       setState(() {
         _aiMessage =
@@ -632,14 +664,14 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
     } catch (e) {
       debugPrint('Roboflow classification error: $e');
 
-      if (!mounted) return;
+      if (!mounted || run != _analysisRun) return;
 
       setState(() {
         _aiMessage =
             'Unable to analyze the photo. Please select a category manually.';
       });
     } finally {
-      if (mounted) {
+      if (mounted && run == _analysisRun) {
         setState(() {
           _isAnalyzing = false;
         });
@@ -1377,7 +1409,15 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
               ),
             ),
           ),
-          if (trailing != null) trailing,
+          // Shrinks instead of overflowing on small phones with large text.
+          if (trailing != null)
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: trailing,
+              ),
+            ),
         ],
       );
     }
@@ -1580,7 +1620,7 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
                           sectionHeading(
                             '2',
                             'Issue Category',
-                            trailing: !_aiEnabled
+                            trailing: !_aiSelectedCategoryShown
                                 ? null
                                 : Container(
                                     padding: const EdgeInsets.symmetric(
@@ -1664,19 +1704,40 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
                                   ),
                                 )
                                 .toList(),
-                            onChanged: _isSubmitting || _isAnalyzing
+                            // Stays editable during and after the AI analysis.
+                            onChanged: _isSubmitting
                                 ? null
                                 : (value) {
-                                    setState(() => _selectedCategory = value);
+                                    setState(() {
+                                      _selectedCategory = value;
+                                      _categoryChosenByUser = true;
+                                    });
                                   },
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            _aiEnabled
-                                ? 'You can change the category if needed.'
-                                : 'AI Insights is off. Please choose a category.',
-                            style: const TextStyle(color: muted, fontSize: 12),
-                          ),
+                          if (_aiEnabled && _selectedImageBytes != null)
+                            const AiSuggestionDisclaimer()
+                          else
+                            Text(
+                              _aiEnabled
+                                  ? 'You can change the category if needed.'
+                                  : 'AI Insights is off. Please choose a category.',
+                              style: const TextStyle(
+                                color: muted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          if (_userOverrodeAi) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Your choice will be submitted '
+                              '(AI suggested: $_aiSuggestedCategory).',
+                              style: const TextStyle(
+                                color: muted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 26),
                           sectionHeading('3', 'Location'),
                           const SizedBox(height: 12),
@@ -2213,6 +2274,58 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// AI SUGGESTION DISCLAIMER
+// ------------------------------------------------------------
+// A short, calm reminder (not an error) under the category field:
+// the AI's category is only a suggestion and the resident decides.
+// ============================================================
+
+class AiSuggestionDisclaimer extends StatelessWidget {
+  const AiSuggestionDisclaimer({super.key});
+
+  static const String message =
+      'AI predictions may not always be accurate. Please review the '
+      'suggested category and manually select the correct one if needed.';
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: AppColors.primaryBorder),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.info_outline_rounded,
+              size: 16,
+              color: AppColors.primary,
+            ),
+          ),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
