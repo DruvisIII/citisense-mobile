@@ -3,6 +3,7 @@ import 'package:citisense/app_settings.dart';
 import 'package:citisense/app_theme.dart';
 import 'package:citisense/auth_session.dart';
 import 'package:citisense/session_manager.dart';
+import 'package:citisense/ui_components.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -107,36 +108,8 @@ class _StartupPageState extends State<StartupPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              height: 120,
-              width: 120,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: AppShadows.card,
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/citisense logo image.png',
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            const SizedBox(
-              width: 26,
-              height: 26,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.6,
-                color: AppColors.primary,
-              ),
-            ),
-          ],
-        ),
-      ),
+      // Shown only while the saved login is being restored.
+      body: const Center(child: CitiSenseLoadingView()),
     );
   }
 }

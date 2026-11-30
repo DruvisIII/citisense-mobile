@@ -603,3 +603,61 @@ class _SceneryPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SceneryPainter oldDelegate) => false;
 }
+
+// ============================================================
+// LOADING VIEW
+// ------------------------------------------------------------
+// The walking CitiSense mascot with "Loading..." under it, for the
+// app's full-screen loading state. The animation is an animated WebP
+// made from the CitiSense loading video (62 frames, 12 per second,
+// transparent background); Flutter plays it with Image, so no video
+// player is needed. It only shows while something is really loading.
+// ============================================================
+
+class CitiSenseLoadingView extends StatelessWidget {
+  const CitiSenseLoadingView({super.key});
+
+  static const String asset = 'assets/loading_mascot.webp';
+
+  @override
+  Widget build(BuildContext context) {
+    // Smaller on short screens (e.g. landscape) so it always fits.
+    final double height = (MediaQuery.sizeOf(context).height * 0.28).clamp(
+      120.0,
+      200.0,
+    );
+
+    return Semantics(
+      label: 'Loading',
+      liveRegion: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: Image.asset(
+              asset,
+              height: height,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              gaplessPlayback: true,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const ExcludeSemantics(
+            child: Text(
+              'Loading...',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: appHeadingFontFamily,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.3,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
