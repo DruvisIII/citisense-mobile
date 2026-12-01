@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:citisense/api_client.dart';
 import 'package:citisense/app_settings.dart';
 import 'package:citisense/app_theme.dart';
@@ -28,12 +30,22 @@ Future<void> main() async {
 
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-  await PushNotificationService.initialize();
-
   // A session the server no longer accepts logs the user out.
   ApiClient.onSessionExpired = SessionManager.sessionExpired;
 
+  // Show the app (and its loading screen) right away.
   runApp(const MyApp());
+
+  // Then set up push notifications. This asks for notification permission
+  // and gets the push token over the network, which can take seconds, so
+  // it must not hold up the first screen (that was a blank white screen).
+  // A notification that opened the app still waits until Home is open
+  // (see NotificationRouter).
+  unawaited(
+    PushNotificationService.initialize().catchError((Object error) {
+      debugPrint('CitiSense push notification setup failed: $error');
+    }),
+  );
 }
 
 class MyApp extends StatelessWidget {
