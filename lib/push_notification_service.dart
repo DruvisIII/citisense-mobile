@@ -32,10 +32,18 @@ class PushNotificationService {
   static bool _initialized = false;
 
   static Future<void> initialize() async {
-    if (kIsWeb || !Platform.isAndroid || _initialized) return;
+    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS) || _initialized) {
+      return;
+    }
 
     const initializationSettings = InitializationSettings(
       android: AndroidInitializationSettings('@drawable/ic_stat_citisense'),
+      // iPhone: the permission prompt is shown once, by Firebase below.
+      iOS: DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      ),
     );
 
     // Tapping a notification shown while the app was open opens what
@@ -70,10 +78,17 @@ class PushNotificationService {
     );
     debugPrint('CitiSense FCM permission: ${permission.authorizationStatus}');
 
-    final token = await _messaging.getToken();
-    if (token != null) {
-      debugPrint('CitiSense FCM token available (length: ${token.length}).');
-      // Existing login.php registration must send this token after login.
+    if (Platform.isIOS) {
+      // iPhone: Firebase can give a token only after Apple's push service
+      // has registered the phone, which can take a moment, so check in the
+      // background instead of holding up the app's start.
+      unawaited(_iosToken());
+    } else {
+      final token = await _messaging.getToken();
+      if (token != null) {
+        debugPrint('CitiSense FCM token available (length: ${token.length}).');
+        // Existing login.php registration must send this token after login.
+      }
     }
 
     _tokenSubscription = _messaging.onTokenRefresh.listen((newToken) {
@@ -122,6 +137,12 @@ class PushNotificationService {
           when: when,
           showWhen: true,
         ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBanner: true,
+          presentList: true,
+          presentSound: true,
+        ),
       );
 
       try {
@@ -157,5 +178,29 @@ class PushNotificationService {
     }
 
     _initialized = true;
+  }
+
+  /// iPhone only: waits briefly for Apple's push registration, then asks
+  /// Firebase for the token. Returns null if push is not available yet.
+  static Future<String?> _iosToken() async {
+    try {
+      String? apnsToken = await _messaging.getAPNSToken();
+      for (var i = 0; apnsToken == null && i < 5; i++) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        apnsToken = await _messaging.getAPNSToken();
+      }
+      if (apnsToken == null) {
+        debugPrint('CitiSense: Apple push token not available yet.');
+        return null;
+      }
+      final token = await _messaging.getToken();
+      if (token != null) {
+        debugPrint('CitiSense FCM token available (length: ${token.length}).');
+      }
+      return token;
+    } catch (error) {
+      debugPrint('CitiSense iOS FCM token unavailable: $error');
+      return null;
+    }
   }
 }

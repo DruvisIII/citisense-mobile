@@ -3,6 +3,7 @@ import 'package:citisense/api_config.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:citisense/app_theme.dart';
 import 'package:citisense/mascot.dart';
@@ -154,7 +155,9 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
     try {
       // Gallery: Android hides the GPS data inside photos unless the app
       // has "media location" access, so ask for it before picking.
-      if (source == ImageSource.gallery) {
+      // (Android only: on iPhone, photo library access covers this.)
+      if (source == ImageSource.gallery &&
+          defaultTargetPlatform == TargetPlatform.android) {
         await _requestMediaLocationAccess();
       }
 
@@ -339,6 +342,8 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
   // GET CURRENT DEVICE LOCATION
   // ============================================================
 
+  bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
+
   Future<LatLng?> _getCurrentDeviceLocation() async {
     try {
       // ----------------------------------------------------------
@@ -347,9 +352,14 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
       if (!await Geolocator.isLocationServiceEnabled()) {
         final openSettings = await _showLocationProblem(
           title: 'Turn on Location',
-          message:
-              'Your phone\'s Location (GPS) is off. Turn it on so '
-              'CitiSense can pin where the issue is.',
+          message: _isIOS
+              // iPhone apps can only open their own settings page, so
+              // say where the switch is.
+              ? 'Your iPhone\'s Location Services are off. Turn them on in '
+                    'Settings > Privacy & Security > Location Services so '
+                    'CitiSense can pin where the issue is.'
+              : 'Your phone\'s Location (GPS) is off. Turn it on so '
+                    'CitiSense can pin where the issue is.',
           actionLabel: 'Turn On',
         );
         if (!openSettings) return null;
@@ -382,10 +392,13 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
           permission == LocationPermission.deniedForever) {
         final openSettings = await _showLocationProblem(
           title: 'Allow location access',
-          message:
-              'CitiSense needs your location to pin the issue. In Settings, '
-              'tap Permissions > Location and choose '
-              '"Allow only while using the app" or "Ask every time".',
+          message: _isIOS
+              ? 'CitiSense needs your location to pin the issue. In '
+                    'Settings, tap Location and choose "While Using the App" '
+                    'or "Ask Next Time Or When I Share".'
+              : 'CitiSense needs your location to pin the issue. In '
+                    'Settings, tap Permissions > Location and choose '
+                    '"Allow only while using the app" or "Ask every time".',
           actionLabel: 'Open Settings',
         );
         if (!openSettings) return null;

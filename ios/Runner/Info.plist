@@ -47,6 +47,16 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>CitiSense uses the camera so you can take a photo of the issue you are reporting.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>CitiSense uses your photos so you can attach a picture of the issue and read where it was taken.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>CitiSense uses your location to pin where the issue you are reporting is.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
