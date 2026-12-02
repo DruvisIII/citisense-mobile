@@ -87,6 +87,13 @@ DateTime? parseApiTime(dynamic value) {
   return DateTime.tryParse(text)?.toLocal();
 }
 
+/// The same moment in Philippine time (Asia/Manila: UTC+8 all year, no
+/// daylight saving). Report times are shown in Philippine time even if
+/// the phone's time zone is set wrong. Use the result only for showing
+/// the date and time (its hour, minute, ...), not for comparing.
+DateTime toManilaTime(DateTime time) =>
+    time.toUtc().add(const Duration(hours: 8));
+
 // ============================================================
 // SERVER CLOCK
 // ------------------------------------------------------------

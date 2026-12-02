@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:citisense/api_client.dart';
 import 'package:citisense/api_config.dart';
 import 'dart:convert';
 
@@ -13,8 +14,9 @@ import 'package:citisense/report_engagement.dart';
 import 'package:citisense/mascot.dart';
 import 'package:http/http.dart' as http;
 
-// Parses MySQL/PHP date values consistently. Values without an explicit
-// timezone are treated as local device time (the usual SQL DATETIME format).
+// Parses MySQL/PHP date values consistently. The API sends report times
+// with their UTC offset (e.g. 2026-11-29T04:10:00+00:00), so they are exact.
+// Values without a timezone (older API) are treated as local device time.
 DateTime? _parseReportDateTime(dynamic value) {
   if (value == null) return null;
 
@@ -172,10 +174,11 @@ String shortReportAddress(String? address) {
   return city.isEmpty ? parts.first : '${parts.first}, $city';
 }
 
-/// "Nov 24, 3:19 AM".
+/// "Nov 24, 3:19 AM", in Philippine time.
 String shortReportDateTime(dynamic value) {
-  final date = _parseReportDateTime(value);
-  if (date == null) return 'Date unavailable';
+  final parsed = _parseReportDateTime(value);
+  if (parsed == null) return 'Date unavailable';
+  final date = toManilaTime(parsed);
   const months = [
     'Jan',
     'Feb',
@@ -193,7 +196,9 @@ String shortReportDateTime(dynamic value) {
   final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
   final minute = date.minute.toString().padLeft(2, '0');
   final period = date.hour >= 12 ? 'PM' : 'AM';
-  final year = date.year == DateTime.now().year ? '' : ' ${date.year}';
+  final year = date.year == toManilaTime(DateTime.now()).year
+      ? ''
+      : ' ${date.year}';
   return '${months[date.month - 1]} ${date.day}$year, $hour:$minute $period';
 }
 
@@ -948,7 +953,7 @@ class ReportDetailsPage extends StatelessWidget {
     }
 
     try {
-      final date = DateTime.parse(value).toLocal();
+      final date = toManilaTime(DateTime.parse(value));
 
       const months = [
         'January',
@@ -979,7 +984,7 @@ class ReportDetailsPage extends StatelessWidget {
     }
 
     try {
-      final date = DateTime.parse(value).toLocal();
+      final date = toManilaTime(DateTime.parse(value));
 
       int hour = date.hour;
       final minute = date.minute;

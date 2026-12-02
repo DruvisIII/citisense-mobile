@@ -860,7 +860,9 @@ class _ReportEngagementSectionState extends State<ReportEngagementSection> {
     );
   }
 
-  String _formatStamp(DateTime d) {
+  String _formatStamp(DateTime time) {
+    // Philippine time, like the rest of the report screens.
+    final d = toManilaTime(time);
     const months = [
       'Jan',
       'Feb',

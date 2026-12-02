@@ -248,7 +248,10 @@ try {
     $stmt = $conn->prepare(
         'UPDATE reports
          SET statusID = ?,
-             timeline = CURRENT_TIMESTAMP
+             timeline = CURRENT_TIMESTAMP,
+             -- Keep the original submission time, even if the column
+             -- was created with ON UPDATE CURRENT_TIMESTAMP.
+             dateReported = dateReported
          WHERE reportID = ?
            AND barangayID = ?'
     );

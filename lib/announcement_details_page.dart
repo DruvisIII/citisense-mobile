@@ -521,6 +521,9 @@ class _AnnouncementCommentsState extends State<AnnouncementComments> {
   AnnouncementComment? _replyingTo;
   Timer? _poll;
 
+  /// Comments being deleted right now (their Delete link is disabled).
+  final Set<int> _deleting = {};
+
   @override
   void initState() {
     super.initState();
@@ -630,6 +633,69 @@ class _AnnouncementCommentsState extends State<AnnouncementComments> {
           backgroundColor: AppColors.danger,
         ),
       );
+    }
+  }
+
+  /// Deletes one of the resident's own comments, after asking. The server
+  /// checks the comment really is theirs.
+  Future<void> _delete(AnnouncementComment c) async {
+    if (!c.isMine || _deleting.contains(c.id)) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete comment?'),
+        content: const Text(
+          'Your comment will be removed from this announcement for everyone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deleting.add(c.id));
+
+    final result = await ApiClient.postForm('announcement_comments.php', {
+      'action': 'delete',
+      'userID': widget.userID,
+      'announceID': widget.announceID,
+      'commentID': c.id.toString(),
+    });
+
+    if (!mounted) return;
+    setState(() => _deleting.remove(c.id));
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (result.success) {
+      setState(() {
+        _comments = _parse(result.data);
+        if (_replyingTo?.id == c.id) _replyingTo = null;
+        _error = null;
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Comment deleted.')));
+    } else if (result.sessionExpired) {
+      return; // ApiClient already logged the user out.
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      _load(silent: true);
     }
   }
 
@@ -957,7 +1023,12 @@ class _AnnouncementCommentsState extends State<AnnouncementComments> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-          child: Row(
+          // Wraps onto a second line when a narrow reply has no room for
+          // the time, Reply and Delete side by side.
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 relativeTime(c.createdAt),
@@ -968,7 +1039,6 @@ class _AnnouncementCommentsState extends State<AnnouncementComments> {
                 ),
               ),
               if (!c.hidden) ...[
-                const SizedBox(width: 12),
                 InkWell(
                   onTap: () => setState(() => _replyingTo = c),
                   child: const Padding(
@@ -980,6 +1050,26 @@ class _AnnouncementCommentsState extends State<AnnouncementComments> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              // Only on the resident's own comments.
+              if (c.isMine) ...[
+                InkWell(
+                  onTap: _deleting.contains(c.id) ? null : () => _delete(c),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(
+                      'Delete',
+                      style: TextStyle(
+                        fontFamily: appHeadingFontFamily,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: _deleting.contains(c.id)
+                            ? AppColors.textMuted
+                            : AppColors.danger,
                       ),
                     ),
                   ),

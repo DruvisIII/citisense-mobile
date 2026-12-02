@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Color;
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -36,7 +37,7 @@ class PushNotificationService {
     }
 
     const initializationSettings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('@drawable/ic_stat_citisense'),
       // iPhone: the permission prompt is shown once, by Firebase below.
       iOS: DarwinInitializationSettings(
         requestAlertPermission: false,
@@ -129,7 +130,10 @@ class PushNotificationService {
           priority: Priority.high,
           playSound: true,
           enableVibration: true,
-          icon: '@mipmap/ic_launcher',
+          // CitiSense mascot (status bar) and the full-colour badge.
+          icon: '@drawable/ic_stat_citisense',
+          color: const Color(0xFF0052D5),
+          largeIcon: const DrawableResourceAndroidBitmap('ic_citisense_logo'),
           when: when,
           showWhen: true,
         ),
