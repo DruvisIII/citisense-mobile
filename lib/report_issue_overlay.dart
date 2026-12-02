@@ -131,7 +131,6 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
 
   final List<String> _categories = [
     'Waste Accumulation',
-    'Blocked Drainage',
     'Road Potholes',
     'Others',
   ];
@@ -801,9 +800,6 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
       case 'Waste Accumulation':
         return 'CATE001';
 
-      case 'Blocked Drainage':
-        return 'CATE002';
-
       case 'Road Potholes':
         return 'CATE003';
 
@@ -1311,8 +1307,6 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
     switch (category) {
       case 'Waste Accumulation':
         return Icons.delete_outline;
-      case 'Blocked Drainage':
-        return Icons.water_drop_outlined;
       case 'Road Potholes':
         return Icons.warning_amber_rounded;
       case 'Others':

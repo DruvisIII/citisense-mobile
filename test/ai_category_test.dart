@@ -107,6 +107,17 @@ void main() {
     200,
   );
 
+  testWidgets('Categories offered: no Blocked Drainage', (tester) async {
+    await openOverlay(tester);
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await settle(tester);
+    for (final c in ['Waste Accumulation', 'Road Potholes', 'Others']) {
+      expect(find.text(c), findsWidgets);
+    }
+    expect(find.text('Blocked Drainage'), findsNothing);
+  });
+
   testWidgets('No disclaimer before a photo is chosen', (tester) async {
     await openOverlay(tester);
     expect(find.text(_disclaimer), findsNothing);
@@ -129,8 +140,8 @@ void main() {
       expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
 
       // The resident changes it: their choice is kept and noted.
-      await chooseCategory(tester, 'Blocked Drainage');
-      expect(shownCategory(tester), 'Blocked Drainage');
+      await chooseCategory(tester, 'Waste Accumulation');
+      expect(shownCategory(tester), 'Waste Accumulation');
       expect(find.text('AI Suggestion'), findsNothing);
       expect(
         find.text(
