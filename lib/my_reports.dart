@@ -126,13 +126,14 @@ class ReportCategoryStyle {
   }
 }
 
-/// Current status label and color ("Pending", "Ongoing", "Resolved").
+/// Current status label and color, named as on the admin website
+/// ("Pending", "In Progress", "Resolved", "Overdue").
 ({String label, Color color}) reportStatusOf(Map<String, dynamic> report) {
   switch (_getEffectiveReportStatusID(report)) {
     case 'STAT001':
       return (label: 'Pending', color: AppColors.warning);
     case 'STAT002':
-      return (label: 'Ongoing', color: AppColors.primary);
+      return (label: 'In Progress', color: AppColors.primary);
     case 'STAT003':
       return (label: 'Resolved', color: AppColors.success);
     case 'STAT004':
@@ -566,7 +567,9 @@ class _MyReportsPageState extends State<MyReportsPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: SlidingToggle(
-        labels: const ['All Reports', 'Ongoing', 'Completed'],
+        // Admin website names. "In Progress" lists every report not yet
+        // resolved (Pending, In Progress, Overdue), as before.
+        labels: const ['All Reports', 'In Progress', 'Resolved'],
         selectedIndex: _selectedFilter,
         onChanged: (index) => setState(() => _selectedFilter = index),
         boxShadow: AppShadows.soft,
@@ -830,9 +833,9 @@ class _MyReportsPageState extends State<MyReportsPage> {
     String message;
 
     if (_selectedFilter == 1) {
-      message = 'You have no ongoing reports.';
+      message = 'You have no reports in progress.';
     } else if (_selectedFilter == 2) {
-      message = 'You have no completed reports.';
+      message = 'You have no resolved reports.';
     } else {
       message = 'You have not submitted any reports yet.';
     }

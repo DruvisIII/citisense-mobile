@@ -148,7 +148,8 @@ while ($row = $result->fetch_assoc()) {
     } elseif ($status === "In Progress") {
         $displayStatus = "In Progress";
     } elseif ($status === "Resolved") {
-        $displayStatus = "Complete";
+        // Same name as the admin website.
+        $displayStatus = "Resolved";
     } else {
         $displayStatus = $status;
     }
