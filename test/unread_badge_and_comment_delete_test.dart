@@ -218,4 +218,58 @@ void main() {
       }),
     );
   });
+
+  testWidgets('Comment box shows a character counter near the 1,000 limit', (
+    tester,
+  ) async {
+    await phone(tester, 320);
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: const AnnouncementDetailsPage(
+              userID: 'USR001',
+              announcement: {
+                'announceID': 7,
+                'title': 'Clean-up drive',
+                'content': 'Saturday 7am at the plaza.',
+                'barangayName': 'Lahug',
+                'datePosted': '2026-11-23T10:00:00+00:00',
+                'images': <String>[],
+              },
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        final box = find.widgetWithText(TextField, 'Write a comment…');
+        await tester.ensureVisible(box);
+        await tester.pump();
+
+        // Short comment: no counter.
+        await tester.enterText(box, 'a' * 100);
+        await tester.pump();
+        expect(find.textContaining('/1000'), findsNothing);
+
+        // Near the limit: counter in the muted colour.
+        await tester.enterText(box, 'a' * 950);
+        await tester.pump();
+        expect(find.text('950/1000'), findsOneWidget);
+        final muted = tester.widget<TextField>(find.byType(TextField));
+        expect(muted.decoration!.counterStyle!.color, AppColors.textMuted);
+
+        // Past the limit: cut at 1,000, counter in red.
+        await tester.enterText(box, 'a' * 1200);
+        await tester.pump();
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.controller!.text.length, 1000);
+        expect(find.text('1000/1000'), findsOneWidget);
+        expect(field.decoration!.counterStyle!.color, AppColors.danger);
+        expect(tester.takeException(), isNull);
+      },
+      () => MockClient(
+        (_) async => json({'success': true, 'message': 'ok', 'data': []}),
+      ),
+    );
+  });
 }
