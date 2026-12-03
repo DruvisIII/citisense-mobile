@@ -95,19 +95,27 @@ void main() {
         LiveUpdates.instance.notifyChanged();
         await frames(tester);
 
-        expect(find.text('Account banned'), findsOneWidget);
+        expect(find.text('Account Banned'), findsOneWidget);
         expect(find.text(_banMessage), findsOneWidget);
+        // A restriction notice: block icon, heading, reason in its own box.
+        expect(find.byIcon(Icons.block_rounded), findsOneWidget);
+        expect(find.text('REASON FROM YOUR BARANGAY'), findsOneWidget);
         expect(
-          find.text('Reason: Posting fake reports with unrelated photos.'),
+          find.text('Posting fake reports with unrelated photos.'),
           findsOneWidget,
         );
+        // OK is centred in the notice.
+        final dialog = tester.getRect(find.byType(AlertDialog));
+        final ok = tester.getRect(find.widgetWithText(ElevatedButton, 'OK'));
+        expect((ok.center.dx - dialog.center.dx).abs(), lessThan(1));
+        expect(tester.takeException(), isNull);
         // Already logged out on this phone.
         expect(AuthSession.isLoggedIn, isFalse);
 
         // Back does not close the notice.
         await appNavigatorKey.currentState!.maybePop();
         await frames(tester, 2);
-        expect(find.text('Account banned'), findsOneWidget);
+        expect(find.text('Account Banned'), findsOneWidget);
 
         await tester.tap(find.text('OK'));
         await frames(tester);
@@ -139,9 +147,9 @@ void main() {
       () async {
         await tester.pumpWidget(app());
         await frames(tester, 3);
-        expect(find.text('Account banned'), findsOneWidget);
+        expect(find.text('Account Banned'), findsOneWidget);
         expect(find.text(_banMessage), findsOneWidget);
-        expect(find.textContaining('Reason:'), findsNothing);
+        expect(find.text('REASON FROM YOUR BARANGAY'), findsNothing);
         expect(find.byType(HomePage), findsNothing);
         expect(AuthSession.isLoggedIn, isFalse);
 
@@ -176,8 +184,8 @@ void main() {
         await tester.tap(find.widgetWithText(ElevatedButton, 'Log In'));
         await frames(tester);
 
-        expect(find.text('Account banned'), findsOneWidget);
-        expect(find.text('Reason: Spam comments.'), findsOneWidget);
+        expect(find.text('Account Banned'), findsOneWidget);
+        expect(find.text('Spam comments.'), findsOneWidget);
         await tester.tap(find.text('OK'));
         await frames(tester);
         expect(find.byType(LandingPage), findsOneWidget);
