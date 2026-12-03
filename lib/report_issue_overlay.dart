@@ -649,7 +649,7 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
         normalizedCategory = 'Others';
       }
 
-      final String reason = decoded['reason']?.toString().trim() ?? '';
+      final String result = decoded['result']?.toString() ?? '';
 
       if (!mounted || run != _analysisRun) return;
 
@@ -660,9 +660,7 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
         if (!_categoryChosenByUser) {
           _selectedCategory = normalizedCategory;
         }
-        _aiMessage = reason.isNotEmpty
-            ? 'AI suggestion: $normalizedCategory\n$reason'
-            : 'AI suggestion: $normalizedCategory';
+        _aiMessage = _aiResultMessage(normalizedCategory, result);
       });
     } on TimeoutException {
       debugPrint('Roboflow classification timed out.');
@@ -671,16 +669,23 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
 
       setState(() {
         _aiMessage =
-            'AI analysis took too long. Please select a category manually.';
+            'Checking the photo is taking too long. '
+            'Please choose the category yourself.';
       });
     } catch (e) {
+      // The technical details stay in the log.
       debugPrint('Roboflow classification error: $e');
 
       if (!mounted || run != _analysisRun) return;
 
+      final bool offline =
+          FriendlyErrors.fromException(e) == FriendlyErrors.noConnection;
       setState(() {
-        _aiMessage =
-            'Unable to analyze the photo. Please select a category manually.';
+        _aiMessage = offline
+            ? "We couldn't check the photo because you're not connected to "
+                  'the internet. Please choose the category yourself.'
+            : "We couldn't check the photo right now. "
+                  'Please choose the category yourself.';
       });
     } finally {
       if (mounted && run == _analysisRun) {
@@ -789,6 +794,30 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
         'Please try selecting the location again.',
       );
     }
+  }
+
+  /// What the resident reads after the AI looked at the photo: plain words,
+  /// what it means and what to do next.
+  String _aiResultMessage(String category, String result) {
+    if (category != 'Others' || result == 'matched') {
+      return 'This photo looks like ${category.toLowerCase()}. '
+          'Please check that this is right before you submit.';
+    }
+    switch (result) {
+      case 'no_detection':
+        return "We couldn't find an issue in this photo. "
+            'Please choose the category that fits best.';
+      case 'low_confidence':
+        return "We're not sure what this photo shows. "
+            'Please choose the category that fits best.';
+      case 'unmapped':
+        return "This doesn't look like one of the listed issues. "
+            'Please choose the category that fits best.';
+    }
+    // Older server without `result`: its own reason text is not shown,
+    // because it may be technical.
+    return "We couldn't tell what issue this photo shows. "
+        'Please choose the category that fits best.';
   }
 
   // ============================================================

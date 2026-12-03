@@ -66,7 +66,7 @@ try {
     sendResponse(false, 'The AI could not analyze this photo right now. Please choose a category yourself.', [], 502);
 } catch (Throwable $exception) {
     error_log('Roboflow classification error: ' . $exception->getMessage());
-    sendResponse(false, 'Unable to process the Roboflow classification.', [], 500);
+    sendResponse(false, 'The AI could not analyze this photo right now. Please choose a category yourself.', [], 500);
 }
 
 // The published workflow returns an output map whose `predictions` value
@@ -107,22 +107,37 @@ if (
     $category = $categoryByClass[$className];
     sendResponse(true, 'Image classification successful!', [
         'model' => 'Roboflow',
+        // matched | no_detection | low_confidence | unmapped: lets the app
+        // pick a plain-language message. Shown to residents: `reason`.
+        'result' => 'matched',
         'category' => $category,
-        'reason' => 'Roboflow detected ' . strtolower($category) . '.',
+        'reason' => 'This photo looks like ' . strtolower($category) . '. Please check that this is right.',
         'confidence' => $confidence,
     ]);
 }
 
+// Technical details stay in the server log, not in what residents read.
 if ($bestDetection === null) {
-    $reason = 'No detections were returned. Please choose a category manually.';
+    $result = 'no_detection';
+    $reason = "We couldn't find an issue in this photo. Please choose the category that fits best.";
 } elseif ($confidence < ROBOFLOW_CLASSIFICATION_THRESHOLD) {
-    $reason = 'The detection confidence is below 0.70. Please choose a category manually.';
+    $result = 'low_confidence';
+    $reason = "We're not sure what this photo shows. Please choose the category that fits best.";
 } else {
-    $reason = 'The detected class is not mapped to a CitiSense category yet. Please choose a category manually.';
+    $result = 'unmapped';
+    $reason = "This doesn't look like one of the listed issues. Please choose the category that fits best.";
 }
+error_log(sprintf(
+    'CitiSense classify: %s (class "%s", confidence %s, threshold %.2f)',
+    $result,
+    $className,
+    $confidence === null ? 'none' : number_format($confidence, 3),
+    ROBOFLOW_CLASSIFICATION_THRESHOLD
+));
 
 sendResponse(true, 'Image classification completed; please confirm the category.', [
     'model' => 'Roboflow',
+    'result' => $result,
     'category' => 'Others',
     'reason' => $reason,
     'confidence' => null,
