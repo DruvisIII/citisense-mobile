@@ -386,10 +386,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
       final status = _getEffectiveStatusID(report);
       final matchesStatus =
           _selectedFilter == 0 ||
-          (_selectedFilter == 1 &&
-              (status == 'STAT001' ||
-                  status == 'STAT002' ||
-                  status == 'STAT004')) ||
+          (_selectedFilter == 1 && status == 'STAT002') ||
           (_selectedFilter == 2 && status == 'STAT003');
       final query = _searchQuery.trim().toLowerCase();
       final matchesSearch =
@@ -567,8 +564,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: SlidingToggle(
-        // Admin website names. "In Progress" lists every report not yet
-        // resolved (Pending, In Progress, Overdue), as before.
+        // Same names as the admin website.
         labels: const ['All Reports', 'In Progress', 'Resolved'],
         selectedIndex: _selectedFilter,
         onChanged: (index) => setState(() => _selectedFilter = index),

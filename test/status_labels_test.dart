@@ -58,11 +58,10 @@ void main() {
         expect(find.text('Completed'), findsNothing);
         expect(tester.takeException(), isNull);
 
-        // Default tab "In Progress": every unresolved report, as before.
-        expect(find.text('REP001'), findsOneWidget); // Pending
+        // Default tab "In Progress": only In Progress reports.
         expect(find.text('REP002'), findsOneWidget); // In Progress
+        expect(find.text('REP001'), findsNothing); // Pending
         expect(find.text('REP003'), findsNothing); // Resolved
-        expect(find.text('Pending'), findsOneWidget);
 
         // "Resolved" tab: only resolved reports, labelled Resolved.
         await tester.tap(find.text('Resolved').first);

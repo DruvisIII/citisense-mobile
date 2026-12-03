@@ -13,6 +13,8 @@ import 'package:citisense/home.dart';
 import 'package:citisense/live_updates.dart';
 import 'package:citisense/ui_components.dart';
 
+import 'support/app_fonts.dart';
+
 http.Response json(Object body) => http.Response(
   jsonEncode(body),
   200,
@@ -24,6 +26,8 @@ const _offlineBody =
     "You're offline. Check your Wi-Fi or mobile data, then tap Try Again.";
 
 void main() {
+  setUpAll(loadAppFonts);
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AuthSession.start('a' * 64);
@@ -123,8 +127,8 @@ void main() {
                 {
                   'reportID': 'REP001',
                   'categoryName': 'Road Potholes',
-                  'statusID': 'STAT001',
-                  'statusName': 'Pending',
+                  'statusID': 'STAT002',
+                  'statusName': 'In Progress',
                   'dateReported': DateTime.now().toUtc().toIso8601String(),
                   'address': 'Manila',
                 },
