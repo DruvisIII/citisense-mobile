@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -10,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:citisense/app_theme.dart';
 import 'package:citisense/auth_session.dart';
 import 'package:citisense/notification_page.dart';
+
+import 'support/app_fonts.dart';
 
 http.Response json(Object body) => http.Response(
   jsonEncode(body),
@@ -34,24 +35,6 @@ List<Map<String, dynamic>> notifications() => [
       'isRead': i > 3,
     },
 ];
-
-/// The app's real fonts, so heights are what a phone shows (the default
-/// test font draws every letter as a wide square).
-Future<void> loadAppFonts() async {
-  for (final family in {
-    'Nunito': ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold', 'Black'],
-    'Quicksand': ['Regular', 'Medium', 'SemiBold', 'Bold'],
-  }.entries) {
-    final loader = FontLoader(family.key);
-    for (final weight in family.value) {
-      loader.addFont(rootBundle.load('assets/fonts/${family.key}-$weight.ttf'));
-    }
-    await loader.load();
-  }
-  final icons = FontLoader('MaterialIcons')
-    ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-  await icons.load();
-}
 
 void main() {
   setUpAll(loadAppFonts);

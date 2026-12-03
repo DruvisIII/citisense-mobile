@@ -231,6 +231,11 @@ class CitiPageHeader extends StatelessWidget {
   /// The page's top padding, which the scenery also fills.
   static const double topPadding = 24;
 
+  /// Space between the header and the first card or control under it, the
+  /// same on My Reports, Notifications and Settings so the cards do not
+  /// jump when switching tabs.
+  static const double contentGap = 14;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(

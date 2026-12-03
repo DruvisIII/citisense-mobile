@@ -494,7 +494,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildTopSection(),
-                const SizedBox(height: 14),
+                const SizedBox(height: CitiPageHeader.contentGap),
                 _buildFilterButtons(),
                 const SizedBox(height: 12),
                 _buildSearchBar(),

@@ -180,6 +180,7 @@ class _SettingsPageState extends State<SettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(),
+              const SizedBox(height: CitiPageHeader.contentGap),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: _buildProfileCard(),

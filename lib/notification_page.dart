@@ -445,7 +445,7 @@ class _NotificationPageState extends State<NotificationPage>
 
   Widget _buildTabsPanel() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+      padding: const EdgeInsets.fromLTRB(20, CitiPageHeader.contentGap, 20, 4),
       child: Column(
         children: [
           SlidingToggle(
