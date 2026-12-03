@@ -513,6 +513,10 @@ class AnnouncementComments extends StatefulWidget {
 class _AnnouncementCommentsState extends State<AnnouncementComments> {
   static const int _maxLength = 1000;
 
+  /// The "980/1000" counter appears from this many characters on, so
+  /// residents see why the box stops accepting text at the limit.
+  static const int _counterFrom = 900;
+
   final TextEditingController _composer = TextEditingController();
   List<AnnouncementComment> _comments = [];
   bool _loading = true;
@@ -1203,7 +1207,18 @@ class _AnnouncementCommentsState extends State<AnnouncementComments> {
                   hintText: _replyingTo != null
                       ? 'Write a reply…'
                       : 'Write a comment…',
-                  counterText: '',
+                  // Counted like the box's own limit (by characters).
+                  counterText: _composer.text.characters.length >= _counterFrom
+                      ? '${_composer.text.characters.length}/$_maxLength'
+                      : '',
+                  counterStyle: TextStyle(
+                    fontFamily: appFontFamily,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: _composer.text.characters.length >= _maxLength
+                        ? AppColors.danger
+                        : AppColors.textMuted,
+                  ),
                   isDense: true,
                 ),
               ),

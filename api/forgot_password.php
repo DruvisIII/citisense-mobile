@@ -9,6 +9,15 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     reset_json(false, 'Please provide a valid email address.', [], 400);
 }
 
+// Every valid email gets this same reply, whether or not an account uses
+// it, and also when no new code is sent (asked again within 60 seconds, too
+// many requests, or the email could not be sent). Different replies would
+// let anyone check which emails have a CitiSense account. The app shows
+// the email that was typed, so a typo is easy to spot.
+const RESET_NEUTRAL_REPLY =
+    'If an account uses this email, we sent a 6-digit code to it. '
+    . 'Check your inbox and spam folder.';
+
 $stmt = $conn->prepare(
     'SELECT userID, firstName, email FROM users WHERE email = ? LIMIT 1'
 );
@@ -18,7 +27,7 @@ $user = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
 if (!$user) {
-    reset_json(true, 'If the account exists, a verification code will be sent to its registered email.');
+    reset_json(true, RESET_NEUTRAL_REPLY);
 }
 
 $userID = (string)$user['userID'];
@@ -29,9 +38,8 @@ if ($active) {
     $created = strtotime((string)$active['created_at']);
 
     if ($created !== false && (time() - $created) < 60) {
-        reset_json(false, 'Please wait before requesting another code.', [
-            'retryAfter' => 60 - (time() - $created)
-        ], 429);
+        // The code sent moments ago is still valid.
+        reset_json(true, RESET_NEUTRAL_REPLY);
     }
 }
 
@@ -47,7 +55,8 @@ $count = (int)($stmt->get_result()->fetch_assoc()['total'] ?? 0);
 $stmt->close();
 
 if ($count >= 5) {
-    reset_json(false, 'Too many code requests. Please try again later.', [], 429);
+    error_log('CitiSense reset: code limit reached for ' . $userID);
+    reset_json(true, RESET_NEUTRAL_REPLY);
 }
 
 $otp = (string)random_int(100000, 999999);
@@ -82,7 +91,8 @@ $stmt->bind_param(
 
 if (!$stmt->execute()) {
     $stmt->close();
-    reset_json(false, 'Unable to start password recovery right now.', [], 500);
+    error_log('CitiSense reset: could not save the code for ' . $userID);
+    reset_json(true, RESET_NEUTRAL_REPLY);
 }
 
 $otpID = (int)$stmt->insert_id;
@@ -103,7 +113,8 @@ if (!$sent) {
     $stmt->execute();
     $stmt->close();
 
-    reset_json(false, 'We could not send the verification code. Please try again.', [], 502);
+    error_log('CitiSense reset: could not email the code to ' . $userID);
+    reset_json(true, RESET_NEUTRAL_REPLY);
 }
 
-reset_json(true, 'A verification code has been sent to your registered email.');
+reset_json(true, RESET_NEUTRAL_REPLY);

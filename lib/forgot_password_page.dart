@@ -490,7 +490,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
     final descriptions = [
       'Enter your registered email to receive a verification code.',
-      'We sent a verification code to your registered email address.',
+      // The same words whether or not an account uses this email (so the
+      // screen doesn't reveal who has an account); showing the email typed
+      // makes a typo easy to spot.
+      'If an account uses ${_emailController.text.trim()}, we sent a '
+          '6-digit code to it. Check your inbox and spam folder.',
       'Your code is verified. Create a new password for your account.',
     ];
 
