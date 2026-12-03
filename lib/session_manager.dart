@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:citisense/api_config.dart';
+import 'package:citisense/app_theme.dart';
 import 'package:citisense/auth_session.dart';
 import 'package:citisense/home.dart';
 import 'package:citisense/landing.dart';
@@ -196,26 +197,96 @@ class SessionManager {
       barrierDismissible: false,
       builder: (dialogContext) => PopScope(
         canPop: false,
+        // Looks like a restriction, not an ordinary error: block icon, red
+        // heading, the admin's reason in its own box, centred OK.
         child: AlertDialog(
-          title: const Text('Account banned'),
+          icon: Container(
+            width: 64,
+            height: 64,
+            decoration: const BoxDecoration(
+              color: AppColors.dangerSoft,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.block_rounded,
+              size: 36,
+              color: AppColors.danger,
+            ),
+          ),
+          title: const Text(
+            'Account Banned',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: appHeadingFontFamily,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: AppColors.danger,
+            ),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
                 'Your CitiSense account has been banned by the barangay. '
                 'Please contact your barangay office.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: appFontFamily,
+                  fontSize: 14.5,
+                  height: 1.45,
+                  color: AppColors.textSecondary,
+                ),
               ),
               if (reason != null && reason.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text('Reason: $reason'),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.dangerSoft,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(
+                      color: AppColors.danger.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'REASON FROM YOUR BARANGAY',
+                        style: TextStyle(
+                          fontFamily: appHeadingFontFamily,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                          color: AppColors.danger,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        reason,
+                        style: const TextStyle(
+                          fontFamily: appFontFamily,
+                          fontSize: 14.5,
+                          height: 1.45,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ],
           ),
+          actionsAlignment: MainAxisAlignment.center,
           actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('OK'),
+            SizedBox(
+              width: 140,
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('OK'),
+              ),
             ),
           ],
         ),
