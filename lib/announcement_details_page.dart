@@ -488,12 +488,13 @@ class AnnouncementComment {
       );
 }
 
-/// A top-level comment and every reply under it (oldest first).
-class _CommentThread {
-  _CommentThread(this.root);
+/// A comment and the replies that answer it directly (oldest first); each
+/// reply carries its own replies, so a reply to a reply hangs under it.
+class _CommentNode {
+  _CommentNode(this.comment);
 
-  final AnnouncementComment root;
-  final List<AnnouncementComment> replies = [];
+  final AnnouncementComment comment;
+  final List<_CommentNode> replies = [];
 }
 
 class AnnouncementComments extends StatefulWidget {
@@ -793,31 +794,41 @@ class _AnnouncementCommentsState extends State<AnnouncementComments> {
       );
     }
 
-    final threads = _threads(_comments);
+    final roots = _commentTree(_comments);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var t = 0; t < threads.length; t++)
+        for (var t = 0; t < roots.length; t++)
           // Each top-level comment is its own thread: the line starts at
           // its picture and ends at its last reply, never reaching the
           // next comment.
           Padding(
-            padding: EdgeInsets.only(bottom: t == threads.length - 1 ? 0 : 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _commentRow(
-                  threads[t].root,
-                  avatarRadius: _rootAvatarRadius,
-                  lineBelow: threads[t].replies.isNotEmpty,
-                ),
-                for (var r = 0; r < threads[t].replies.length; r++)
-                  _replyRow(
-                    threads[t].replies[r],
-                    isLast: r == threads[t].replies.length - 1,
-                  ),
-              ],
-            ),
+            padding: EdgeInsets.only(bottom: t == roots.length - 1 ? 0 : 16),
+            child: _commentBranch(roots[t], depth: 0),
+          ),
+      ],
+    );
+  }
+
+  /// A comment with its replies under it. Each reply's connector starts at
+  /// the picture of the comment it answers, so a reply to a reply hangs
+  /// under that reply, not under the top-level comment.
+  Widget _commentBranch(_CommentNode node, {required int depth}) {
+    final double radius = depth == 0 ? _rootAvatarRadius : _replyAvatarRadius;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _commentRow(
+          node.comment,
+          avatarRadius: radius,
+          lineBelow: node.replies.isNotEmpty,
+        ),
+        for (var r = 0; r < node.replies.length; r++)
+          _replyRow(
+            node.replies[r],
+            parentRadius: radius,
+            depth: depth + 1,
+            isLast: r == node.replies.length - 1,
           ),
       ],
     );
@@ -870,16 +881,22 @@ class _AnnouncementCommentsState extends State<AnnouncementComments> {
   /// A reply, indented under its comment, with an elbow from the thread
   /// line to the reply's picture. The line continues past it only when
   /// more replies follow.
-  Widget _replyRow(AnnouncementComment c, {required bool isLast}) {
+  Widget _replyRow(
+    _CommentNode node, {
+    required double parentRadius,
+    required int depth,
+    required bool isLast,
+  }) {
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Under the parent's picture: the line comes down from it.
           SizedBox(
-            width: _rootAvatarRadius * 2,
+            width: parentRadius * 2,
             child: CustomPaint(
               painter: _ThreadConnectorPainter(
-                lineX: _rootAvatarRadius,
+                lineX: parentRadius,
                 elbowY: _replyGap + _replyAvatarRadius,
                 continues: !isLast,
                 color: _threadLineColor,
@@ -889,7 +906,7 @@ class _AnnouncementCommentsState extends State<AnnouncementComments> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(top: _replyGap),
-              child: _commentRow(c, avatarRadius: _replyAvatarRadius),
+              child: _commentBranch(node, depth: depth),
             ),
           ),
         ],
@@ -899,37 +916,44 @@ class _AnnouncementCommentsState extends State<AnnouncementComments> {
 
   static const Color _threadLineColor = AppColors.primaryBorder;
 
-  /// Groups replies under the top-level comment they belong to, like
-  /// Facebook: a reply to a reply stays in the same thread.
-  List<_CommentThread> _threads(List<AnnouncementComment> comments) {
+  /// Replies are indented at most this many levels, so narrow phones keep
+  /// room for the text. A deeper reply is placed at the last level (under
+  /// its nearest ancestor there) and still shows "Replying to <name>".
+  static const int _maxReplyDepth = 3;
+
+  /// Builds the comment tree: every reply under the comment it answers.
+  List<_CommentNode> _commentTree(List<AnnouncementComment> comments) {
     final byID = {for (final c in comments) c.id: c};
-    final threads = <int, _CommentThread>{};
-    final order = <int>[];
+    final nodes = {for (final c in comments) c.id: _CommentNode(c)};
 
-    int rootOf(AnnouncementComment c) {
-      var current = c;
-      var guard = 0;
-      while (current.parentID != 0 &&
-          byID.containsKey(current.parentID) &&
-          guard++ < 100) {
-        current = byID[current.parentID]!;
-      }
-      return current.id;
+    // Levels below the top-level comment (0 = top level). A missing parent
+    // (deleted or hidden) makes the comment top level.
+    final depthCache = <int, int>{};
+    int depthOf(AnnouncementComment c, [int guard = 0]) {
+      final cached = depthCache[c.id];
+      if (cached != null) return cached;
+      final parent = byID[c.parentID];
+      final depth = (c.parentID == 0 || parent == null || guard > 100)
+          ? 0
+          : depthOf(parent, guard + 1) + 1;
+      return depthCache[c.id] = depth;
     }
 
+    final roots = <_CommentNode>[];
     for (final c in comments) {
-      final rootID = rootOf(c);
-      if (rootID == c.id) {
-        threads[c.id] = _CommentThread(c);
-        order.add(c.id);
+      if (depthOf(c) == 0) {
+        roots.add(nodes[c.id]!);
+        continue;
       }
+      // The comment it answers, or the nearest ancestor that is still
+      // shallow enough to take one more level.
+      var parent = byID[c.parentID]!;
+      while (depthOf(parent) >= _maxReplyDepth) {
+        parent = byID[parent.parentID]!;
+      }
+      nodes[parent.id]!.replies.add(nodes[c.id]!);
     }
-    for (final c in comments) {
-      final rootID = rootOf(c);
-      if (rootID != c.id) threads[rootID]?.replies.add(c);
-    }
-
-    return [for (final id in order) threads[id]!];
+    return roots;
   }
 
   Widget _avatar(AnnouncementComment c, {required double radius}) {
