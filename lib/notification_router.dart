@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:citisense/auth_session.dart';
 import 'package:citisense/announcement_details_page.dart';
 import 'package:citisense/api_client.dart';
 import 'package:citisense/api_config.dart';
@@ -300,8 +301,11 @@ class _OpenTargetPageState extends State<_OpenTargetPage> {
 
   Future<List<dynamic>> _getList(Uri uri) async {
     final response = await http
-        .get(uri, headers: {'Accept': 'application/json'})
+        .get(uri, headers: AuthSession.headers())
         .timeout(const Duration(seconds: 15));
+    if (ApiClient.checkSession(response)) {
+      throw Exception('Session expired');
+    }
     if (response.statusCode != 200) {
       throw Exception('HTTP ${response.statusCode}');
     }

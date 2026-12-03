@@ -165,6 +165,7 @@ class _NotificationPageState extends State<NotificationPage>
       final response = await http
           .get(uri, headers: AuthSession.headers())
           .timeout(const Duration(seconds: 30));
+      if (ApiClient.checkSession(response)) return;
 
       Map<String, dynamic>? result;
       try {
@@ -279,6 +280,7 @@ class _NotificationPageState extends State<NotificationPage>
         ),
         body: jsonEncode({'userID': widget.userID, 'type': type, 'id': id}),
       );
+      if (ApiClient.checkSession(response)) return;
 
       final result = jsonDecode(response.body);
 
@@ -332,6 +334,10 @@ class _NotificationPageState extends State<NotificationPage>
         ),
         body: jsonEncode({'userID': widget.userID, 'scope': selectedTab}),
       );
+      if (ApiClient.checkSession(response)) {
+        if (mounted) setState(() => isMarkingAll = false);
+        return;
+      }
 
       final result = jsonDecode(response.body);
 

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:citisense/auth_session.dart';
+import 'package:citisense/api_client.dart';
 import 'package:citisense/api_config.dart';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -976,7 +978,8 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
       // CREATE MULTIPART REQUEST
       // --------------------------------------------------------
 
-      final request = http.MultipartRequest('POST', Uri.parse(submitReportUrl));
+      final request = http.MultipartRequest('POST', Uri.parse(submitReportUrl))
+        ..headers.addAll(AuthSession.headers());
 
       // --------------------------------------------------------
       // ADD USER INFORMATION
@@ -1051,6 +1054,7 @@ class _ReportIssueOverlayState extends State<ReportIssueOverlay> {
       );
 
       final response = await http.Response.fromStream(streamedResponse);
+      if (ApiClient.checkSession(response)) return;
 
       debugPrint(
         'Submit report status: '

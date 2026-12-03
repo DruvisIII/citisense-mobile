@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:citisense/auth_session.dart';
 import 'package:citisense/api_client.dart';
 import 'package:citisense/api_config.dart';
 import 'dart:convert';
@@ -320,10 +321,11 @@ class _MyReportsPageState extends State<MyReportsPage> {
         _getReportsUrl,
       ).replace(queryParameters: {'userID': requestUserID});
       final response = await http
-          .get(uri, headers: {'Accept': 'application/json'})
+          .get(uri, headers: AuthSession.headers())
           .timeout(const Duration(seconds: 10));
 
       debugPrint('My Reports refresh: HTTP ${response.statusCode}');
+      if (ApiClient.checkSession(response)) return;
       if (response.statusCode != 200) {
         throw Exception('Server returned status code ${response.statusCode}');
       }

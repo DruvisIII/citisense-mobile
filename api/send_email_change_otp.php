@@ -23,7 +23,7 @@ ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Accept');
+header('Access-Control-Allow-Headers: Content-Type, Accept, X-Auth-Token');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
@@ -86,6 +86,11 @@ $newEmail = strtolower(trim($_POST['newEmail'] ?? ''));
 if ($userID === '' || $newEmail === '') {
     email_change_response(false, 'User and new email are required.', 400);
 }
+
+// Only the logged-in owner of this account (a valid session token for
+// this userID). A session ended by a password change no longer works.
+require_once __DIR__ . '/auth.php';
+citisense_require_user($conn, $userID);
 
 // Validate email format.
 if (!filter_var($newEmail, FILTER_VALIDATE_EMAIL)) {

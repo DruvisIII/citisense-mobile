@@ -7,7 +7,7 @@
 header("Content-Type: application/json");
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: POST, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Accept");
+header("Access-Control-Allow-Headers: Content-Type, Accept, X-Auth-Token");
 
 // Handle browser preflight request
 if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
@@ -66,6 +66,11 @@ if ($userID === "") {
 
     exit;
 }
+
+// Only the logged-in owner of this account (a valid session token for
+// this userID). A session ended by a password change no longer works.
+require_once __DIR__ . '/auth.php';
+citisense_require_user($conn, $userID);
 
 if ($barangayID === "") {
     echo json_encode([

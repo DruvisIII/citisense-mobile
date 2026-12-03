@@ -206,10 +206,11 @@ class _HomePageState extends State<HomePage> {
 
       debugPrint('[HOME] Profile request URL: $uri');
       final response = await http
-          .get(uri, headers: {'Accept': 'application/json'})
+          .get(uri, headers: AuthSession.headers())
           .timeout(const Duration(seconds: 15));
 
       debugPrint('get_profile.php status: ${response.statusCode}');
+      if (ApiClient.checkSession(response)) return;
 
       debugPrint('get_profile.php response: ${response.body}');
 

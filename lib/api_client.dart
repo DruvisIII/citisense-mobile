@@ -33,6 +33,24 @@ class ApiClient {
   /// (set in main.dart: logs out and shows Log In).
   static void Function()? onSessionExpired;
 
+  /// For screens that call the API with `http` directly: true when the
+  /// server says this phone's session is no longer valid (for example the
+  /// password was changed on another phone). Then logs out with a message,
+  /// like [postForm] does.
+  static bool checkSession(http.Response response) {
+    var expired = response.statusCode == 401;
+    if (!expired) {
+      try {
+        final decoded = jsonDecode(response.body);
+        expired = decoded is Map && decoded['code'] == 'SESSION_EXPIRED';
+      } catch (_) {
+        expired = false;
+      }
+    }
+    if (expired && AuthSession.isLoggedIn) onSessionExpired?.call();
+    return expired;
+  }
+
   static Future<ApiResult> postForm(
     String endpoint,
     Map<String, String> fields, {

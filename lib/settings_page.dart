@@ -1095,6 +1095,8 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
         );
       }
 
+      if (ApiClient.checkSession(response)) return;
+
       dynamic decoded;
       try {
         decoded = jsonDecode(response.body);
@@ -1709,7 +1711,7 @@ class EmailChangeApi {
       final response = await http
           .post(
             Uri.parse('$baseUrl/send_email_change_otp.php'),
-            headers: {'Accept': 'application/json'},
+            headers: AuthSession.headers(),
             body: {
               'userID': userID,
               'firstName': firstName,
@@ -1749,7 +1751,7 @@ class EmailChangeApi {
       await http
           .post(
             Uri.parse('$baseUrl/cancel_email_change_otp.php'),
-            headers: {'Accept': 'application/json'},
+            headers: AuthSession.headers(),
             body: {'userID': userID},
           )
           .timeout(const Duration(seconds: 15));
@@ -1768,7 +1770,7 @@ class EmailChangeApi {
       final response = await http
           .post(
             Uri.parse('$baseUrl/verify_email_change_otp.php'),
-            headers: {'Accept': 'application/json'},
+            headers: AuthSession.headers(),
             body: {'userID': userID, 'newEmail': newEmail, 'otp': otp},
           )
           .timeout(const Duration(seconds: 30));

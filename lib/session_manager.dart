@@ -163,7 +163,10 @@ class SessionManager {
       if (context != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Your session has expired. Please log in again.'),
+            content: Text(
+              'Your session has expired. Please log in again. If your '
+              'password was changed on another phone, use the new one.',
+            ),
           ),
         );
       }
