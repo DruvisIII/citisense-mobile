@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:citisense/api_client.dart';
 import 'package:citisense/api_config.dart';
 import 'package:citisense/app_theme.dart';
 import 'package:citisense/auth_session.dart';
@@ -118,6 +119,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
             },
           )
           .timeout(const Duration(seconds: 30));
+      if (ApiClient.checkSession(response)) return;
 
       Map<String, dynamic>? decoded;
       try {

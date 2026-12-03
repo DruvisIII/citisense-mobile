@@ -180,6 +180,24 @@ class _LoginPageState extends State<LoginPage> {
       // CHECK HTTP STATUS
       // --------------------------------------------------------
 
+      // Banned by the barangay: the same notice as in the app.
+      if (response.statusCode == 403) {
+        Map<String, dynamic> body = const {};
+        try {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) body = decoded;
+        } on FormatException {
+          body = const {};
+        }
+        if (body['code'] == 'ACCOUNT_BANNED') {
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          final reason = body['banReason']?.toString().trim() ?? '';
+          await SessionManager.showBanNotice(reason.isEmpty ? null : reason);
+          return;
+        }
+      }
+
       if (response.statusCode != 200) {
         debugPrint('[LOGIN] Unexpected HTTP ${response.statusCode}');
         if (!mounted) return;

@@ -14,6 +14,11 @@
 
 const CITISENSE_SESSION_DAYS = 30;
 
+// Shown to a banned resident: the same words the admin website uses
+// (CS_BAN_MESSAGE in admin/partial/bans.php).
+const CITISENSE_BAN_MESSAGE =
+    'Your CitiSense account has been banned by the barangay. Please contact your barangay office.';
+
 function citisense_ensure_sessions_table(mysqli $conn): void
 {
     static $done = false;
@@ -130,6 +135,54 @@ function citisense_require_user(mysqli $conn, string $userID): void
         ]);
         exit;
     }
+    // A valid session of a banned resident: refused as well.
+    citisense_refuse_banned($conn, $userID);
+}
+
+/**
+ * The resident's active ban (a row of the admin website's user_bans table:
+ * active while liftedAt IS NULL), or null. Same query as the admin
+ * website's csActiveBan().
+ */
+function citisense_active_ban(mysqli $conn, string $userID): ?array
+{
+    try {
+        $stmt = $conn->prepare(
+            'SELECT * FROM user_bans WHERE userID = ? AND liftedAt IS NULL ORDER BY bannedAt DESC LIMIT 1'
+        );
+        $stmt->bind_param('s', $userID);
+        $stmt->execute();
+        $ban = $stmt->get_result()->fetch_assoc() ?: null;
+        $stmt->close();
+        return $ban;
+    } catch (Throwable $error) {
+        return null; // table not created yet: nobody is banned
+    }
+}
+
+/**
+ * Stops with HTTP 403 (code ACCOUNT_BANNED) when $userID is banned, with
+ * the admin's reason. The session that sent the request is ended, so its
+ * token cannot be used again.
+ */
+function citisense_refuse_banned(mysqli $conn, string $userID): void
+{
+    $ban = citisense_active_ban($conn, $userID);
+    if ($ban === null) {
+        return;
+    }
+
+    citisense_end_current_session($conn);
+
+    $reason = trim((string) ($ban['reason'] ?? ''));
+    http_response_code(403);
+    echo json_encode([
+        'success' => false,
+        'code' => 'ACCOUNT_BANNED',
+        'message' => CITISENSE_BAN_MESSAGE,
+        'banReason' => $reason === '' ? null : $reason,
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
 /**

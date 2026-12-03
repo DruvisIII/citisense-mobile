@@ -165,6 +165,7 @@ class _NotificationPageState extends State<NotificationPage>
       final response = await http
           .get(uri, headers: AuthSession.headers())
           .timeout(const Duration(seconds: 30));
+      if (ApiClient.checkSession(response)) return;
 
       Map<String, dynamic>? result;
       try {
@@ -279,6 +280,7 @@ class _NotificationPageState extends State<NotificationPage>
         ),
         body: jsonEncode({'userID': widget.userID, 'type': type, 'id': id}),
       );
+      if (ApiClient.checkSession(response)) return;
 
       final result = jsonDecode(response.body);
 
@@ -332,6 +334,10 @@ class _NotificationPageState extends State<NotificationPage>
         ),
         body: jsonEncode({'userID': widget.userID, 'scope': selectedTab}),
       );
+      if (ApiClient.checkSession(response)) {
+        if (mounted) setState(() => isMarkingAll = false);
+        return;
+      }
 
       final result = jsonDecode(response.body);
 
@@ -377,23 +383,42 @@ class _NotificationPageState extends State<NotificationPage>
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildTabsPanel(),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
             // The list fades into the newly chosen tab.
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: AppMotion.toggle,
-                switchInCurve: AppMotion.curve,
-                switchOutCurve: Curves.easeInCubic,
-                child: KeyedSubtree(
-                  key: ValueKey<String>(selectedTab),
-                  child: _buildNotificationList(),
-                ),
+            final list = AnimatedSwitcher(
+              duration: AppMotion.toggle,
+              switchInCurve: AppMotion.curve,
+              switchOutCurve: Curves.easeInCubic,
+              child: KeyedSubtree(
+                key: ValueKey<String>(selectedTab),
+                child: _buildNotificationList(),
               ),
-            ),
-          ],
+            );
+
+            final bool shortScreen =
+                MediaQuery.orientationOf(context) == Orientation.landscape ||
+                constraints.maxHeight < 420;
+            if (!shortScreen) {
+              // Portrait: header and tabs stay, the list scrolls.
+              return Column(
+                children: [
+                  _buildHeader(),
+                  _buildTabsPanel(),
+                  Expanded(child: list),
+                ],
+              );
+            }
+            // Landscape (little height): the header and tabs scroll away
+            // with the list, so every notification can be reached.
+            return NestedScrollView(
+              headerSliverBuilder: (context, _) => [
+                SliverToBoxAdapter(child: _buildHeader()),
+                SliverToBoxAdapter(child: _buildTabsPanel()),
+              ],
+              body: list,
+            );
+          },
         ),
       ),
     );
@@ -420,7 +445,7 @@ class _NotificationPageState extends State<NotificationPage>
 
   Widget _buildTabsPanel() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+      padding: const EdgeInsets.fromLTRB(20, CitiPageHeader.contentGap, 20, 4),
       child: Column(
         children: [
           SlidingToggle(
@@ -475,16 +500,7 @@ class _NotificationPageState extends State<NotificationPage>
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const SizedBox(height: 80),
-            const Icon(Icons.cloud_off_outlined, color: textGrey, size: 48),
-            const SizedBox(height: 14),
-            Text(errorMessage!, textAlign: TextAlign.center),
-            Center(
-              child: TextButton(
-                onPressed: fetchNotifications,
-                child: const Text('Try Again'),
-              ),
-            ),
+            CitiErrorState(message: errorMessage!, onRetry: fetchNotifications),
           ],
         ),
       );

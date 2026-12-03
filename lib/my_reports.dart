@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:citisense/friendly_errors.dart';
+import 'package:citisense/auth_session.dart';
 import 'package:citisense/api_client.dart';
 import 'package:citisense/api_config.dart';
 import 'dart:convert';
@@ -124,13 +126,14 @@ class ReportCategoryStyle {
   }
 }
 
-/// Current status label and color ("Pending", "Ongoing", "Resolved").
+/// Current status label and color, named as on the admin website
+/// ("Pending", "In Progress", "Resolved", "Overdue").
 ({String label, Color color}) reportStatusOf(Map<String, dynamic> report) {
   switch (_getEffectiveReportStatusID(report)) {
     case 'STAT001':
       return (label: 'Pending', color: AppColors.warning);
     case 'STAT002':
-      return (label: 'Ongoing', color: AppColors.primary);
+      return (label: 'In Progress', color: AppColors.primary);
     case 'STAT003':
       return (label: 'Resolved', color: AppColors.success);
     case 'STAT004':
@@ -320,10 +323,11 @@ class _MyReportsPageState extends State<MyReportsPage> {
         _getReportsUrl,
       ).replace(queryParameters: {'userID': requestUserID});
       final response = await http
-          .get(uri, headers: {'Accept': 'application/json'})
+          .get(uri, headers: AuthSession.headers())
           .timeout(const Duration(seconds: 10));
 
       debugPrint('My Reports refresh: HTTP ${response.statusCode}');
+      if (ApiClient.checkSession(response)) return;
       if (response.statusCode != 200) {
         throw Exception('Server returned status code ${response.statusCode}');
       }
@@ -365,7 +369,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
       setState(() {
         _isLoading = false;
         if (_reports.isEmpty) {
-          _errorMessage = 'Unable to load your reports.';
+          _errorMessage = FriendlyErrors.fromException(e);
         }
       });
     } finally {
@@ -382,10 +386,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
       final status = _getEffectiveStatusID(report);
       final matchesStatus =
           _selectedFilter == 0 ||
-          (_selectedFilter == 1 &&
-              (status == 'STAT001' ||
-                  status == 'STAT002' ||
-                  status == 'STAT004')) ||
+          (_selectedFilter == 1 && status == 'STAT002') ||
           (_selectedFilter == 2 && status == 'STAT003');
       final query = _searchQuery.trim().toLowerCase();
       final matchesSearch =
@@ -491,7 +492,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildTopSection(),
-                const SizedBox(height: 14),
+                const SizedBox(height: CitiPageHeader.contentGap),
                 _buildFilterButtons(),
                 const SizedBox(height: 12),
                 _buildSearchBar(),
@@ -563,7 +564,8 @@ class _MyReportsPageState extends State<MyReportsPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: SlidingToggle(
-        labels: const ['All Reports', 'Ongoing', 'Completed'],
+        // Same names as the admin website.
+        labels: const ['All Reports', 'In Progress', 'Resolved'],
         selectedIndex: _selectedFilter,
         onChanged: (index) => setState(() => _selectedFilter = index),
         boxShadow: AppShadows.soft,
@@ -722,14 +724,21 @@ class _MyReportsPageState extends State<MyReportsPage> {
                     Row(
                       children: [
                         _statusChip(status.label, status.color),
-                        const Spacer(),
-                        Text(
-                          reportID,
-                          style: const TextStyle(
-                            fontFamily: appFontFamily,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textMuted,
+                        const SizedBox(width: 8),
+                        // Shrinks (with "...") on narrow phones instead
+                        // of pushing the card off the screen.
+                        Expanded(
+                          child: Text(
+                            reportID,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontFamily: appFontFamily,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textMuted,
+                            ),
                           ),
                         ),
                       ],
@@ -820,9 +829,9 @@ class _MyReportsPageState extends State<MyReportsPage> {
     String message;
 
     if (_selectedFilter == 1) {
-      message = 'You have no ongoing reports.';
+      message = 'You have no reports in progress.';
     } else if (_selectedFilter == 2) {
-      message = 'You have no completed reports.';
+      message = 'You have no resolved reports.';
     } else {
       message = 'You have not submitted any reports yet.';
     }
@@ -877,44 +886,9 @@ class _MyReportsPageState extends State<MyReportsPage> {
   }
 
   Widget _buildErrorState() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 50),
-      child: Center(
-        child: Column(
-          children: [
-            const Icon(Icons.cloud_off_outlined, size: 50, color: textGrey),
-
-            const SizedBox(height: 15),
-
-            const Text(
-              'Unable to load reports',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: darkBlue,
-                fontFamily: appHeadingFontFamily,
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            ElevatedButton(
-              onPressed: _loadReports,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryBlue,
-                elevation: 0,
-              ),
-              child: const Text(
-                'Try Again',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontFamily: appFontFamily,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return CitiErrorState(
+      message: _errorMessage ?? FriendlyErrors.server,
+      onRetry: _loadReports,
     );
   }
 }

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:citisense/app_theme.dart';
+import 'package:citisense/friendly_errors.dart';
 
 // ============================================================
 // SHARED UI PIECES
@@ -227,6 +230,11 @@ class CitiPageHeader extends StatelessWidget {
 
   /// The page's top padding, which the scenery also fills.
   static const double topPadding = 24;
+
+  /// Space between the header and the first card or control under it, the
+  /// same on My Reports, Notifications and Settings so the cards do not
+  /// jump when switching tabs.
+  static const double contentGap = 14;
 
   @override
   Widget build(BuildContext context) {
@@ -655,6 +663,170 @@ class CitiSenseLoadingView extends StatelessWidget {
                 color: AppColors.textSecondary,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// RESEND CODE
+// ------------------------------------------------------------
+// "Resend code in 42s", then a "Resend Code" button. Used wherever an
+// emailed 6-digit code is entered (new account, forgot password, new
+// email address). The countdown starts when the screen opens, because a
+// code was just sent. The server enforces the same 60-second wait.
+// ============================================================
+
+class ResendCodeButton extends StatefulWidget {
+  const ResendCodeButton({
+    super.key,
+    required this.onResend,
+    this.seconds = 60,
+    this.enabled = true,
+  });
+
+  /// Requests a new code. Returns true when one was sent; the countdown
+  /// then starts again. The screen shows its own success/error message.
+  final Future<bool> Function() onResend;
+  final int seconds;
+
+  /// False while the screen is busy (e.g. verifying a code).
+  final bool enabled;
+
+  @override
+  State<ResendCodeButton> createState() => _ResendCodeButtonState();
+}
+
+class _ResendCodeButtonState extends State<ResendCodeButton> {
+  late int _secondsLeft;
+  Timer? _timer;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _startCountdown();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _startCountdown() {
+    _timer?.cancel();
+    _secondsLeft = widget.seconds;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return;
+      if (_secondsLeft <= 1) {
+        timer.cancel();
+        setState(() => _secondsLeft = 0);
+      } else {
+        setState(() => _secondsLeft--);
+      }
+    });
+  }
+
+  Future<void> _resend() async {
+    setState(() => _sending = true);
+    final sent = await widget.onResend();
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      if (sent) _startCountdown();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_secondsLeft > 0) {
+      return Text(
+        'Resend code in ${_secondsLeft}s',
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontFamily: appFontFamily,
+          fontSize: 13,
+          color: AppColors.textMuted,
+        ),
+      );
+    }
+    return TextButton(
+      onPressed: (_sending || !widget.enabled) ? null : _resend,
+      child: Text(_sending ? 'Sending...' : 'Resend Code'),
+    );
+  }
+}
+
+// ============================================================
+// ERROR STATE (no internet / could not load)
+// ------------------------------------------------------------
+// One look for "could not load" on Home (announcements), My Reports and
+// Notifications: icon, title, a line on what to do, and Try Again.
+// [message] is a FriendlyErrors message; no connection gets its own
+// title and words.
+// ============================================================
+
+class CitiErrorState extends StatelessWidget {
+  const CitiErrorState({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  bool get _offline => message == FriendlyErrors.noConnection;
+
+  @override
+  Widget build(BuildContext context) {
+    final String title = _offline
+        ? 'No internet connection'
+        : "Couldn't load this right now";
+    final String body = _offline
+        ? "You're offline. Check your Wi-Fi or mobile data, then tap Try Again."
+        : message;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            _offline ? Icons.wifi_off_rounded : Icons.cloud_off_outlined,
+            size: 48,
+            color: AppColors.textMuted,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: appHeadingFontFamily,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: appFontFamily,
+              fontSize: 14,
+              height: 1.45,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 18),
+          ElevatedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded, size: 20),
+            label: const Text('Try Again'),
           ),
         ],
       ),

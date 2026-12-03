@@ -180,6 +180,7 @@ class _SettingsPageState extends State<SettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(),
+              const SizedBox(height: CitiPageHeader.contentGap),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: _buildProfileCard(),
@@ -1095,6 +1096,8 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
         );
       }
 
+      if (ApiClient.checkSession(response)) return;
+
       dynamic decoded;
       try {
         decoded = jsonDecode(response.body);
@@ -1709,7 +1712,7 @@ class EmailChangeApi {
       final response = await http
           .post(
             Uri.parse('$baseUrl/send_email_change_otp.php'),
-            headers: {'Accept': 'application/json'},
+            headers: AuthSession.headers(),
             body: {
               'userID': userID,
               'firstName': firstName,
@@ -1749,7 +1752,7 @@ class EmailChangeApi {
       await http
           .post(
             Uri.parse('$baseUrl/cancel_email_change_otp.php'),
-            headers: {'Accept': 'application/json'},
+            headers: AuthSession.headers(),
             body: {'userID': userID},
           )
           .timeout(const Duration(seconds: 15));
@@ -1768,7 +1771,7 @@ class EmailChangeApi {
       final response = await http
           .post(
             Uri.parse('$baseUrl/verify_email_change_otp.php'),
-            headers: {'Accept': 'application/json'},
+            headers: AuthSession.headers(),
             body: {'userID': userID, 'newEmail': newEmail, 'otp': otp},
           )
           .timeout(const Duration(seconds: 30));
@@ -1815,39 +1818,12 @@ class _EmailChangeVerificationPageState
   final TextEditingController _otpController = TextEditingController();
 
   bool _isVerifying = false;
-  bool _isResending = false;
   String? _error;
-
-  // Wait time before another code can be requested.
-  static const int _resendSeconds = 60;
-  int _secondsLeft = _resendSeconds;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _startCooldown();
-  }
 
   @override
   void dispose() {
-    _timer?.cancel();
     _otpController.dispose();
     super.dispose();
-  }
-
-  void _startCooldown() {
-    _timer?.cancel();
-    setState(() => _secondsLeft = _resendSeconds);
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      if (_secondsLeft <= 1) {
-        timer.cancel();
-        setState(() => _secondsLeft = 0);
-      } else {
-        setState(() => _secondsLeft--);
-      }
-    });
   }
 
   Future<void> _verify() async {
@@ -1886,16 +1862,12 @@ class _EmailChangeVerificationPageState
   // "Keep my current email" button).
   void _cancel() {
     if (_isVerifying) return;
-    _timer?.cancel();
     EmailChangeApi.cancel(userID: widget.userID);
     Navigator.pop(context, false);
   }
 
-  Future<void> _resend() async {
-    setState(() {
-      _isResending = true;
-      _error = null;
-    });
+  Future<bool> _resend() async {
+    setState(() => _error = null);
 
     final result = await EmailChangeApi.sendCode(
       userID: widget.userID,
@@ -1903,18 +1875,17 @@ class _EmailChangeVerificationPageState
       newEmail: widget.newEmail,
     );
 
-    if (!mounted) return;
-    setState(() => _isResending = false);
+    if (!mounted) return false;
 
     if (result.success) {
       _otpController.clear();
-      _startCooldown();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('A new code was sent to your email.')),
       );
-    } else {
-      setState(() => _error = result.message);
+      return true;
     }
+    setState(() => _error = result.message);
+    return false;
   }
 
   @override
@@ -2016,21 +1987,10 @@ class _EmailChangeVerificationPageState
                 ),
                 const SizedBox(height: 16),
                 Center(
-                  child: _secondsLeft > 0
-                      ? Text(
-                          'Resend code in ${_secondsLeft}s',
-                          style: const TextStyle(
-                            fontFamily: appFontFamily,
-                            fontSize: 13,
-                            color: AppColors.textMuted,
-                          ),
-                        )
-                      : TextButton(
-                          onPressed: _isResending ? null : _resend,
-                          child: Text(
-                            _isResending ? 'Sending...' : 'Resend Code',
-                          ),
-                        ),
+                  child: ResendCodeButton(
+                    onResend: _resend,
+                    enabled: !_isVerifying,
+                  ),
                 ),
                 const SizedBox(height: 28),
 

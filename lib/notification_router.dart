@@ -4,7 +4,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:citisense/auth_session.dart';
 import 'package:citisense/announcement_details_page.dart';
+import 'package:citisense/api_client.dart';
 import 'package:citisense/api_config.dart';
 import 'package:citisense/app_theme.dart';
 import 'package:citisense/barangay_messages_page.dart';
@@ -29,12 +31,24 @@ import 'package:citisense/session_manager.dart';
 enum NotificationTargetType { report, reportMessage, message, announcement }
 
 class NotificationTarget {
-  const NotificationTarget(this.type, {this.id = ''});
+  const NotificationTarget(
+    this.type, {
+    this.id = '',
+    this.messageKey = '',
+    this.at,
+  });
 
   final NotificationTargetType type;
 
   /// reportID for reports, announceID for announcements.
   final String id;
+
+  /// Messages: the exact barangay reply, when the push names it.
+  final String messageKey;
+
+  /// Messages: when the notification was sent, to find the reply it is
+  /// about when [messageKey] is not given.
+  final DateTime? at;
 
   /// From an FCM data payload (push_dispatch.php, update_report_status.php,
   /// admin_reply_report_message.php).
@@ -42,6 +56,8 @@ class NotificationTarget {
     final type = data['type']?.toString() ?? '';
     final reportID = data['reportID']?.toString().trim() ?? '';
     final announceID = data['announceID']?.toString().trim() ?? '';
+    final messageKey = data['messageKey']?.toString().trim() ?? '';
+    final at = parseApiTime(data['sentAt']);
 
     switch (type) {
       case 'announcement':
@@ -55,13 +71,23 @@ class NotificationTarget {
               );
       case 'report_message':
         return reportID.isEmpty
-            ? const NotificationTarget(NotificationTargetType.message)
+            ? NotificationTarget(
+                NotificationTargetType.message,
+                messageKey: messageKey,
+                at: at,
+              )
             : NotificationTarget(
                 NotificationTargetType.reportMessage,
                 id: reportID,
+                messageKey: messageKey,
+                at: at,
               );
       case 'message':
-        return const NotificationTarget(NotificationTargetType.message);
+        return NotificationTarget(
+          NotificationTargetType.message,
+          messageKey: messageKey,
+          at: at,
+        );
       case 'report_status':
       case 'report':
         return reportID.isEmpty
@@ -77,6 +103,7 @@ class NotificationTarget {
     final type = item['type']?.toString() ?? '';
     final reportID = item['reportID']?.toString().trim() ?? '';
     final id = item['id']?.toString().trim() ?? '';
+    final at = parseApiTime(item['timestamp']);
 
     if (type == 'announcement' || kind == 'announcement') {
       return id.isEmpty
@@ -84,14 +111,15 @@ class NotificationTarget {
           : NotificationTarget(NotificationTargetType.announcement, id: id);
     }
     if (kind == 'message') {
-      return const NotificationTarget(NotificationTargetType.message);
+      return NotificationTarget(NotificationTargetType.message, at: at);
     }
     if (kind == 'report_message') {
       return reportID.isEmpty
-          ? const NotificationTarget(NotificationTargetType.message)
+          ? NotificationTarget(NotificationTargetType.message, at: at)
           : NotificationTarget(
               NotificationTargetType.reportMessage,
               id: reportID,
+              at: at,
             );
     }
     return reportID.isEmpty
@@ -116,6 +144,8 @@ class NotificationRouter {
     _pending = null;
     if (pending != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => open(pending));
+      // Make sure that frame comes, even if nothing else is redrawing.
+      WidgetsBinding.instance.ensureVisualUpdate();
     }
   }
 
@@ -164,7 +194,12 @@ class NotificationRouter {
       case NotificationTargetType.message:
         navigator.push(
           MaterialPageRoute<void>(
-            builder: (_) => BarangayMessagesPage(userID: userID),
+            builder: (_) => BarangayMessagesPage(
+              userID: userID,
+              focusMessageKey: target.messageKey,
+              focusTime: target.at,
+              focusBarangayReply: true,
+            ),
           ),
         );
       case NotificationTargetType.reportMessage:
@@ -173,6 +208,9 @@ class NotificationRouter {
             builder: (_) => BarangayMessagesPage(
               userID: userID,
               initialReportID: target.id,
+              focusMessageKey: target.messageKey,
+              focusTime: target.at,
+              focusBarangayReply: true,
             ),
           ),
         );
@@ -263,8 +301,11 @@ class _OpenTargetPageState extends State<_OpenTargetPage> {
 
   Future<List<dynamic>> _getList(Uri uri) async {
     final response = await http
-        .get(uri, headers: {'Accept': 'application/json'})
+        .get(uri, headers: AuthSession.headers())
         .timeout(const Duration(seconds: 15));
+    if (ApiClient.checkSession(response)) {
+      throw Exception('Session expired');
+    }
     if (response.statusCode != 200) {
       throw Exception('HTTP ${response.statusCode}');
     }

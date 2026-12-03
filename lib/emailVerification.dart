@@ -6,6 +6,7 @@ import 'package:citisense/friendly_errors.dart';
 import 'package:citisense/app_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:citisense/barangaySelection.dart';
+import 'package:citisense/ui_components.dart';
 
 class EmailVerification extends StatefulWidget {
   final String firstName;
@@ -29,6 +30,7 @@ class EmailVerification extends StatefulWidget {
 
 class _EmailVerificationState extends State<EmailVerification> {
   static const String _verifyUrl = '$apiBaseUrl/verify_registration_otp.php';
+  static const String _sendOtpUrl = '$apiBaseUrl/send_registration_otp.php';
 
   final TextEditingController _otpController = TextEditingController();
 
@@ -38,6 +40,54 @@ class _EmailVerificationState extends State<EmailVerification> {
   void dispose() {
     _otpController.dispose();
     super.dispose();
+  }
+
+  /// Sends a new code (the same request Create Account made). The server
+  /// allows one per 60 seconds and five per hour; the newest code replaces
+  /// the earlier ones.
+  Future<bool> _resendCode() async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse(_sendOtpUrl),
+            headers: {'Accept': 'application/json'},
+            body: {'firstName': widget.firstName, 'email': widget.email},
+          )
+          .timeout(const Duration(seconds: 30));
+      final decoded = jsonDecode(response.body);
+      if (!mounted) return false;
+
+      if (response.statusCode == 200 &&
+          decoded is Map &&
+          decoded['success'] == true) {
+        _otpController.clear();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('A new code was sent to your email.')),
+        );
+        return true;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            FriendlyErrors.fromMessage(
+              decoded is Map ? decoded['message']?.toString() : null,
+              fallback: 'We could not send a new code. Please try again.',
+            ),
+          ),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    } catch (e) {
+      debugPrint('Resend registration code error: $e');
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(FriendlyErrors.fromException(e)),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+    return false;
   }
 
   Future<void> _verifyOTP() async {
@@ -201,6 +251,13 @@ class _EmailVerificationState extends State<EmailVerification> {
                           ),
                         )
                       : const Text('Verify Email'),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: ResendCodeButton(
+                  onResend: _resendCode,
+                  enabled: !_isVerifying,
                 ),
               ),
               const SizedBox(height: 32),

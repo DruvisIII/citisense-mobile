@@ -130,10 +130,21 @@ class BarangayMessagesPage extends StatefulWidget {
   /// Opens with this report selected (e.g. from a notification).
   final String? initialReportID;
 
+  /// Opened from a barangay-reply notification: once the messages have
+  /// loaded, scroll to that reply ([focusMessageKey] when the push names
+  /// it, else the barangay message nearest [focusTime], in the report's
+  /// conversation when [initialReportID] is set) and highlight it briefly.
+  final bool focusBarangayReply;
+  final String focusMessageKey;
+  final DateTime? focusTime;
+
   const BarangayMessagesPage({
     super.key,
     required this.userID,
     this.initialReportID,
+    this.focusBarangayReply = false,
+    this.focusMessageKey = '',
+    this.focusTime,
   });
 
   @override
@@ -159,6 +170,13 @@ class _BarangayMessagesPageState extends State<BarangayMessagesPage> {
   String _selectedReportID = '';
   BarangayMessage? _replyingTo;
   final Set<String> _deleting = {};
+
+  // The reply a notification pointed at (see focusBarangayReply).
+  final GlobalKey _focusItemKey = GlobalKey();
+  String? _focusKey;
+  bool _focusHighlight = false;
+  bool _focusDone = false;
+  DateTime? _focusGiveUpAt;
 
   @override
   void initState() {
@@ -236,7 +254,92 @@ class _BarangayMessagesPageState extends State<BarangayMessagesPage> {
       _error = null;
     });
 
+    if (widget.focusBarangayReply && !_focusDone) {
+      _focusOn(list);
+      return;
+    }
     if (grew) _scrollToBottom();
+  }
+
+  /// Finds the notification's reply in [list] and scrolls to it. Until it
+  /// is there (still loading), later loads try again for up to 15 s; then
+  /// the page behaves as usual (shows the newest messages).
+  void _focusOn(List<BarangayMessage> list) {
+    _focusGiveUpAt ??= DateTime.now().add(const Duration(seconds: 15));
+    final target = _findFocusTarget(list);
+    if (target == null) {
+      if (DateTime.now().isAfter(_focusGiveUpAt!)) {
+        _focusDone = true;
+        _scrollToBottom();
+      }
+      return;
+    }
+    _focusDone = true;
+    setState(() {
+      _focusKey = target.key;
+      _focusHighlight = true;
+    });
+    _scrollToFocus();
+    Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _focusHighlight = false);
+    });
+  }
+
+  BarangayMessage? _findFocusTarget(List<BarangayMessage> list) {
+    if (widget.focusMessageKey.isNotEmpty) {
+      for (final m in list) {
+        if (m.key == widget.focusMessageKey) return m;
+      }
+    }
+    // The barangay's messages in that conversation.
+    final reportID = widget.initialReportID?.trim() ?? '';
+    var replies = list
+        .where((m) => m.fromBarangay && m.reportID == reportID)
+        .toList();
+    if (replies.isEmpty) {
+      replies = list.where((m) => m.fromBarangay).toList();
+    }
+    if (replies.isEmpty) return null;
+
+    final time = widget.focusTime;
+    if (time == null) return replies.last;
+    BarangayMessage best = replies.last;
+    Duration? bestGap;
+    for (final m in replies) {
+      final created = m.createdAt;
+      if (created == null) continue;
+      final gap = created.difference(time).abs();
+      if (bestGap == null || gap < bestGap) {
+        best = m;
+        bestGap = gap;
+      }
+    }
+    return best;
+  }
+
+  /// The list only builds what is on screen, so jump near the reply first,
+  /// then bring it fully into view.
+  Future<void> _scrollToFocus() async {
+    for (var attempt = 0; attempt < 6 && mounted; attempt++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final itemContext = _focusItemKey.currentContext;
+      if (itemContext != null) {
+        await Scrollable.ensureVisible(
+          itemContext,
+          alignment: 0.3,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+        return;
+      }
+      final index = _messages.indexWhere((m) => m.key == _focusKey);
+      if (index < 0 || !_scroll.hasClients) continue;
+      final fraction = _messages.length <= 1
+          ? 0.0
+          : index / (_messages.length - 1);
+      _scroll.jumpTo(_scroll.position.maxScrollExtent * fraction);
+    }
   }
 
   Future<void> _load({bool silent = false, bool includeReports = false}) async {
@@ -765,7 +868,22 @@ class _BarangayMessagesPageState extends State<BarangayMessagesPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         itemCount: _messages.length,
-        itemBuilder: (context, index) => _bubble(_messages[index]),
+        itemBuilder: (context, index) {
+          final m = _messages[index];
+          if (m.key != _focusKey) return _bubble(m);
+          // The reply the notification pointed at: briefly highlighted.
+          return AnimatedContainer(
+            key: _focusItemKey,
+            duration: const Duration(milliseconds: 400),
+            decoration: BoxDecoration(
+              color: _focusHighlight
+                  ? AppColors.primarySoft
+                  : AppColors.primarySoft.withValues(alpha: 0),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: _bubble(m),
+          );
+        },
       ),
     );
   }

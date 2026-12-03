@@ -55,6 +55,27 @@ try {
 
     $userID = (string)$record['userID'];
 
+    // The new password must not be the old one (the same rule as Change
+    // Password). Someone resetting because their password may be known
+    // would otherwise keep it. The reset session stays valid, so they can
+    // simply choose another password.
+    $stmt = $conn->prepare('SELECT pass FROM users WHERE userID = ? LIMIT 1');
+    $stmt->bind_param('s', $userID);
+    $stmt->execute();
+    $current = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if ($current && password_verify($newPassword, (string)$current['pass'])) {
+        $conn->rollback();
+
+        reset_json(
+            false,
+            'Your new password must be different from your old password.',
+            [],
+            400
+        );
+    }
+
     $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
 
     $stmt = $conn->prepare(

@@ -110,6 +110,9 @@ if (!$stmt->execute()) {
     $stmt->close();
     engagement_respond(false, 'Failed to save the reply.', 500);
 }
+// The app scrolls straight to this reply when the push is tapped
+// (same key format as resident_messages.php: "r" + report_messages.id).
+$replyKey = 'r' . (int) $stmt->insert_id;
 $stmt->close();
 
 // In-app notification (same table as status updates).
@@ -150,7 +153,7 @@ try {
             $token,
             'New reply from your barangay',
             $excerpt,
-            ['type' => 'report_message', 'reportID' => $reportID]
+            ['type' => 'report_message', 'reportID' => $reportID, 'messageKey' => $replyKey]
         )) {
             $pushAccepted++;
         }

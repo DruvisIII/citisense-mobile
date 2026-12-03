@@ -72,6 +72,7 @@ try {
     if ($userID === null) {
         session_respond(false, 'Your session has expired. Please log in again.', 401, ['code' => 'SESSION_EXPIRED']);
     }
+    citisense_refuse_banned($conn, $userID);
 
     $stmt = $conn->prepare(
         'SELECT userID, firstName, lastName, email, contactNo, profilePic, barangayID

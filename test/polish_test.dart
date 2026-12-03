@@ -44,7 +44,7 @@ void main() {
 
     test('status labels follow the current status', () {
       expect(reportStatusOf({'statusID': 'STAT001'}).label, 'Pending');
-      expect(reportStatusOf({'statusID': 'STAT002'}).label, 'Ongoing');
+      expect(reportStatusOf({'statusID': 'STAT002'}).label, 'In Progress');
       expect(reportStatusOf({'statusID': 'STAT003'}).label, 'Resolved');
     });
   });
@@ -134,7 +134,7 @@ void main() {
               width: 314,
               child: StatefulBuilder(
                 builder: (context, setState) => SlidingToggle(
-                  labels: const ['All Reports', 'Ongoing', 'Completed'],
+                  labels: const ['All Reports', 'In Progress', 'Resolved'],
                   selectedIndex: selected,
                   onChanged: (i) => setState(() => selected = i),
                 ),
@@ -152,7 +152,7 @@ void main() {
         tester.getTopLeft(find.byType(DecoratedBox).last).dx;
 
     final start = renderedLeft();
-    await tester.tap(find.text('Completed'));
+    await tester.tap(find.text('Resolved'));
     await tester.pump();
     expect(selected, 2);
     expect(indicatorLeft(), greaterThan(0));

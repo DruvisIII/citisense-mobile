@@ -33,6 +33,40 @@ class ApiClient {
   /// (set in main.dart: logs out and shows Log In).
   static void Function()? onSessionExpired;
 
+  /// Called when the server says the barangay banned this account, with
+  /// the admin's reason (or null). Set in main.dart.
+  static void Function(String? reason)? onAccountBanned;
+
+  /// True (and [onAccountBanned] called) for the server's "account banned"
+  /// answer: HTTP 403 with code ACCOUNT_BANNED.
+  static bool _isBanned(int status, Map body) {
+    final banned = status == 403 && body['code'] == 'ACCOUNT_BANNED';
+    if (banned && AuthSession.isLoggedIn) {
+      final reason = body['banReason']?.toString().trim() ?? '';
+      onAccountBanned?.call(reason.isEmpty ? null : reason);
+    }
+    return banned;
+  }
+
+  /// For screens that call the API with `http` directly: true when the
+  /// server says this phone's session is no longer valid (for example the
+  /// password was changed on another phone). Then logs out with a message,
+  /// like [postForm] does.
+  static bool checkSession(http.Response response) {
+    Map body = const {};
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map) body = decoded;
+    } catch (_) {
+      body = const {};
+    }
+    if (_isBanned(response.statusCode, body)) return true;
+    final expired =
+        response.statusCode == 401 || body['code'] == 'SESSION_EXPIRED';
+    if (expired && AuthSession.isLoggedIn) onSessionExpired?.call();
+    return expired;
+  }
+
   static Future<ApiResult> postForm(
     String endpoint,
     Map<String, String> fields, {
@@ -57,9 +91,14 @@ class ApiClient {
 
       final bool ok = response.statusCode == 200 && body['success'] == true;
       if (ok) ServerClock.syncFromBody(body);
+      final bool banned = _isBanned(response.statusCode, body);
       final bool expired =
-          response.statusCode == 401 || body['code'] == 'SESSION_EXPIRED';
-      if (expired && AuthSession.isLoggedIn) onSessionExpired?.call();
+          banned ||
+          response.statusCode == 401 ||
+          body['code'] == 'SESSION_EXPIRED';
+      if (expired && !banned && AuthSession.isLoggedIn) {
+        onSessionExpired?.call();
+      }
 
       return ApiResult(
         success: ok,

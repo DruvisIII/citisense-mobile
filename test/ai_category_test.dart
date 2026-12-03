@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -208,4 +209,98 @@ void main() {
       expect(tester.takeException(), isNull);
     }, () => MockClient((_) async => aiSays('Road Potholes')));
   });
+
+  // What the resident reads after the AI looked at the photo.
+  final outcomes = <String, (Future<http.Response> Function(), String)>{
+    'matched': (
+      () async => aiSays('Road Potholes'),
+      'This photo looks like road potholes. '
+          'Please check that this is right before you submit.',
+    ),
+    'no detection': (
+      () async => http.Response(
+        jsonEncode({
+          'success': true,
+          'result': 'no_detection',
+          'category': 'Others',
+          'reason': 'x',
+        }),
+        200,
+      ),
+      "We couldn't find an issue in this photo. "
+          'Please choose the category that fits best.',
+    ),
+    'not sure': (
+      () async => http.Response(
+        jsonEncode({
+          'success': true,
+          'result': 'low_confidence',
+          'category': 'Others',
+          'reason': 'x',
+        }),
+        200,
+      ),
+      "We're not sure what this photo shows. "
+          'Please choose the category that fits best.',
+    ),
+    'unrecognized issue': (
+      () async => http.Response(
+        jsonEncode({
+          'success': true,
+          'result': 'unmapped',
+          'category': 'Others',
+          'reason': 'x',
+        }),
+        200,
+      ),
+      "This doesn't look like one of the listed issues. "
+          'Please choose the category that fits best.',
+    ),
+    'older server (technical reason)': (
+      () async => http.Response(
+        jsonEncode({
+          'success': true,
+          'category': 'Others',
+          'reason': 'The detection confidence is below 0.70.',
+        }),
+        200,
+      ),
+      "We couldn't tell what issue this photo shows. "
+          'Please choose the category that fits best.',
+    ),
+    'AI service down': (
+      () async => http.Response(
+        jsonEncode({
+          'success': false,
+          'message': 'HTTP 503 from serverless.roboflow.com',
+        }),
+        502,
+      ),
+      "We couldn't check the photo right now. "
+          'Please choose the category yourself.',
+    ),
+    'offline': (
+      () async => throw const SocketException('Failed host lookup'),
+      "We couldn't check the photo because you're not connected to the "
+          'internet. Please choose the category yourself.',
+    ),
+  };
+
+  for (final entry in outcomes.entries) {
+    testWidgets('AI message, ${entry.key}: plain words, nothing technical', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        await openOverlay(tester);
+        await pickPhoto(tester);
+        await settle(tester);
+        expect(find.text(entry.value.$2), findsOneWidget);
+        expect(find.textContaining('Roboflow'), findsNothing);
+        expect(find.textContaining('0.70'), findsNothing);
+        expect(find.textContaining('503'), findsNothing);
+        expect(find.textContaining('Exception'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }, () => MockClient((_) => entry.value.$1()));
+    });
+  }
 }
