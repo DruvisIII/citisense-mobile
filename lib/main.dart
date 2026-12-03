@@ -32,6 +32,9 @@ Future<void> main() async {
 
   // A session the server no longer accepts logs the user out.
   ApiClient.onSessionExpired = SessionManager.sessionExpired;
+  // A resident banned by the barangay is stopped at once (see
+  // SessionManager.accountBanned).
+  ApiClient.onAccountBanned = SessionManager.accountBanned;
 
   // Show the app (and its loading screen) right away.
   runApp(const MyApp());
@@ -102,6 +105,12 @@ class _StartupPageState extends State<StartupPage> {
   Future<void> _decide() async {
     final result = await SessionManager.restore();
     if (!mounted) return;
+
+    if (result == RestoreResult.banned) {
+      // The notice (with the admin's reason); OK opens the landing page.
+      await SessionManager.showBanNotice(SessionManager.lastBanReason);
+      return;
+    }
 
     final user = AuthSession.user;
     final Widget next = result == RestoreResult.loggedIn && user != null

@@ -19,7 +19,7 @@ import 'package:citisense/unread_notifications.dart';
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Result of checking the saved session when the app opens.
-enum RestoreResult { loggedIn, loggedOut }
+enum RestoreResult { loggedIn, loggedOut, banned }
 
 // ============================================================
 // SESSION MANAGER
@@ -59,6 +59,14 @@ class SessionManager {
         if (decoded is Map<String, dynamic>) body = decoded;
       } on FormatException {
         body = const {};
+      }
+
+      if (response.statusCode == 403 && body['code'] == 'ACCOUNT_BANNED') {
+        // Banned while the app was closed: the start page shows why.
+        await AuthSession.clear();
+        final reason = body['banReason']?.toString().trim() ?? '';
+        lastBanReason = reason.isEmpty ? null : reason;
+        return RestoreResult.banned;
       }
 
       if (response.statusCode == 401 || body['code'] == 'SESSION_EXPIRED') {
@@ -148,15 +156,89 @@ class SessionManager {
     _showLogin();
   }
 
+  /// Forgets this phone's session (live updates, badge, pending push,
+  /// saved token). Shared by session expiry and bans.
+  static Future<void> _endLocalSession() async {
+    LiveUpdates.instance.stop();
+    UnreadNotifications.clear();
+    NotificationRouter.detach();
+    await AuthSession.clear();
+  }
+
+  /// The barangay's reason for the latest ban seen at start-up, if any.
+  static String? lastBanReason;
+  static bool _handlingBan = false;
+
+  /// The server says the barangay banned this account (while logged in,
+  /// at start-up or at login): the session ends at once, then the notice
+  /// with the admin's reason; OK opens the landing page.
+  static Future<void> accountBanned(String? reason) async {
+    if (_handlingBan) return;
+    _handlingBan = true;
+    try {
+      await _endLocalSession();
+      await showBanNotice(reason);
+    } finally {
+      _handlingBan = false;
+    }
+  }
+
+  /// "Account banned" message with an OK button that opens the landing
+  /// page (nothing behind it, so Back cannot return to the app's pages).
+  static Future<void> showBanNotice(String? reason) async {
+    final context = appNavigatorKey.currentContext;
+    if (context == null || !context.mounted) {
+      _showLanding();
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: const Text('Account banned'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Your CitiSense account has been banned by the barangay. '
+                'Please contact your barangay office.',
+              ),
+              if (reason != null && reason.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text('Reason: $reason'),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      ),
+    );
+    _showLanding();
+  }
+
+  static void _showLanding() {
+    final navigator = appNavigatorKey.currentState;
+    if (navigator == null) return;
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => loggedOutHome),
+      (route) => false,
+    );
+  }
+
   /// Called when the server rejects the token (expired or revoked).
   static Future<void> sessionExpired() async {
-    if (_handlingExpiry || !AuthSession.isLoggedIn) return;
+    if (_handlingExpiry || _handlingBan || !AuthSession.isLoggedIn) return;
     _handlingExpiry = true;
     try {
-      LiveUpdates.instance.stop();
-      UnreadNotifications.clear();
-      NotificationRouter.detach();
-      await AuthSession.clear();
+      await _endLocalSession();
       _showLogin();
 
       final context = appNavigatorKey.currentContext;

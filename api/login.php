@@ -165,6 +165,13 @@ try {
     }
 
     // ========================================================
+    // BANNED BY THE BARANGAY: NO NEW SESSION
+    // ========================================================
+
+    require_once __DIR__ . "/auth.php";
+    citisense_refuse_banned($conn, $loggedInUserID);
+
+    // ========================================================
     // REGISTER FCM TOKEN AFTER SUCCESSFUL LOGIN
     // ========================================================
 
