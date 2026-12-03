@@ -122,7 +122,7 @@ $limit->close();
 if ((int)($limitRow['total'] ?? 0) >= 5) {
     registration_otp_response(
         false,
-        'You have reached the OTP request limit. Please try again later.',
+        'You have asked for too many codes. Please try again in an hour.',
         429
     );
 }
@@ -153,6 +153,18 @@ if (!$insert->execute()) {
 
 $otpId = $conn->insert_id;
 $insert->close();
+
+// A new code replaces the earlier ones: they stop working right away.
+$expireOld = $conn->prepare(
+    "UPDATE registration_email_otps
+     SET expires_at = NOW()
+     WHERE email = ? AND id <> ? AND verified_at IS NULL AND expires_at > NOW()"
+);
+if ($expireOld) {
+    $expireOld->bind_param('si', $email, $otpId);
+    $expireOld->execute();
+    $expireOld->close();
+}
 
 // Send verification email.
 require_once __DIR__ . '/mailer.php';

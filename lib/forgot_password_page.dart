@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:citisense/friendly_errors.dart';
 import 'package:citisense/validators.dart';
 import 'package:citisense/app_theme.dart';
+import 'package:citisense/ui_components.dart';
 import 'package:http/http.dart' as http;
 
 class ForgotPasswordPage extends StatefulWidget {
@@ -123,6 +124,24 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         backgroundColor: error ? AppColors.danger : _darkBlue,
       ),
     );
+  }
+
+  /// Asks for a new code for the same email. The reply is the same
+  /// whether or not an account uses it; the server allows one per 60
+  /// seconds and five per hour, and the newest code replaces older ones.
+  Future<bool> _resendCode() async {
+    try {
+      final result = await _post('forgot_password.php', {
+        'email': _emailController.text.trim(),
+      });
+      if (!mounted) return false;
+      _otpController.clear();
+      _showMessage(result['message']?.toString() ?? 'Request completed.');
+      return true;
+    } catch (e) {
+      _showMessage(FriendlyErrors.fromException(e), error: true);
+      return false;
+    }
   }
 
   // ------------------------------------------------------------
@@ -380,7 +399,16 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
           _buildPrimaryButton('Verify Code', _verifyCode),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+
+          Center(
+            child: ResendCodeButton(
+              onResend: _resendCode,
+              enabled: !_isLoading,
+            ),
+          ),
+
+          const SizedBox(height: 4),
 
           Center(
             child: TextButton(

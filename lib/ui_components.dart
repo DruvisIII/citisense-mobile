@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:citisense/app_theme.dart';
@@ -658,6 +660,96 @@ class CitiSenseLoadingView extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ============================================================
+// RESEND CODE
+// ------------------------------------------------------------
+// "Resend code in 42s", then a "Resend Code" button. Used wherever an
+// emailed 6-digit code is entered (new account, forgot password, new
+// email address). The countdown starts when the screen opens, because a
+// code was just sent. The server enforces the same 60-second wait.
+// ============================================================
+
+class ResendCodeButton extends StatefulWidget {
+  const ResendCodeButton({
+    super.key,
+    required this.onResend,
+    this.seconds = 60,
+    this.enabled = true,
+  });
+
+  /// Requests a new code. Returns true when one was sent; the countdown
+  /// then starts again. The screen shows its own success/error message.
+  final Future<bool> Function() onResend;
+  final int seconds;
+
+  /// False while the screen is busy (e.g. verifying a code).
+  final bool enabled;
+
+  @override
+  State<ResendCodeButton> createState() => _ResendCodeButtonState();
+}
+
+class _ResendCodeButtonState extends State<ResendCodeButton> {
+  late int _secondsLeft;
+  Timer? _timer;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _startCountdown();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _startCountdown() {
+    _timer?.cancel();
+    _secondsLeft = widget.seconds;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return;
+      if (_secondsLeft <= 1) {
+        timer.cancel();
+        setState(() => _secondsLeft = 0);
+      } else {
+        setState(() => _secondsLeft--);
+      }
+    });
+  }
+
+  Future<void> _resend() async {
+    setState(() => _sending = true);
+    final sent = await widget.onResend();
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      if (sent) _startCountdown();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_secondsLeft > 0) {
+      return Text(
+        'Resend code in ${_secondsLeft}s',
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontFamily: appFontFamily,
+          fontSize: 13,
+          color: AppColors.textMuted,
+        ),
+      );
+    }
+    return TextButton(
+      onPressed: (_sending || !widget.enabled) ? null : _resend,
+      child: Text(_sending ? 'Sending...' : 'Resend Code'),
     );
   }
 }
