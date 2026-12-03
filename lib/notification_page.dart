@@ -383,23 +383,42 @@ class _NotificationPageState extends State<NotificationPage>
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildTabsPanel(),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
             // The list fades into the newly chosen tab.
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: AppMotion.toggle,
-                switchInCurve: AppMotion.curve,
-                switchOutCurve: Curves.easeInCubic,
-                child: KeyedSubtree(
-                  key: ValueKey<String>(selectedTab),
-                  child: _buildNotificationList(),
-                ),
+            final list = AnimatedSwitcher(
+              duration: AppMotion.toggle,
+              switchInCurve: AppMotion.curve,
+              switchOutCurve: Curves.easeInCubic,
+              child: KeyedSubtree(
+                key: ValueKey<String>(selectedTab),
+                child: _buildNotificationList(),
               ),
-            ),
-          ],
+            );
+
+            final bool shortScreen =
+                MediaQuery.orientationOf(context) == Orientation.landscape ||
+                constraints.maxHeight < 420;
+            if (!shortScreen) {
+              // Portrait: header and tabs stay, the list scrolls.
+              return Column(
+                children: [
+                  _buildHeader(),
+                  _buildTabsPanel(),
+                  Expanded(child: list),
+                ],
+              );
+            }
+            // Landscape (little height): the header and tabs scroll away
+            // with the list, so every notification can be reached.
+            return NestedScrollView(
+              headerSliverBuilder: (context, _) => [
+                SliverToBoxAdapter(child: _buildHeader()),
+                SliverToBoxAdapter(child: _buildTabsPanel()),
+              ],
+              body: list,
+            );
+          },
         ),
       ),
     );
