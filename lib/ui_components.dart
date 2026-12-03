@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:citisense/app_theme.dart';
+import 'package:citisense/friendly_errors.dart';
 
 // ============================================================
 // SHARED UI PIECES
@@ -750,6 +751,80 @@ class _ResendCodeButtonState extends State<ResendCodeButton> {
     return TextButton(
       onPressed: (_sending || !widget.enabled) ? null : _resend,
       child: Text(_sending ? 'Sending...' : 'Resend Code'),
+    );
+  }
+}
+
+// ============================================================
+// ERROR STATE (no internet / could not load)
+// ------------------------------------------------------------
+// One look for "could not load" on Home (announcements), My Reports and
+// Notifications: icon, title, a line on what to do, and Try Again.
+// [message] is a FriendlyErrors message; no connection gets its own
+// title and words.
+// ============================================================
+
+class CitiErrorState extends StatelessWidget {
+  const CitiErrorState({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  bool get _offline => message == FriendlyErrors.noConnection;
+
+  @override
+  Widget build(BuildContext context) {
+    final String title = _offline
+        ? 'No internet connection'
+        : "Couldn't load this right now";
+    final String body = _offline
+        ? "You're offline. Check your Wi-Fi or mobile data, then tap Try Again."
+        : message;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            _offline ? Icons.wifi_off_rounded : Icons.cloud_off_outlined,
+            size: 48,
+            color: AppColors.textMuted,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: appHeadingFontFamily,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: appFontFamily,
+              fontSize: 14,
+              height: 1.45,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 18),
+          ElevatedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded, size: 20),
+            label: const Text('Try Again'),
+          ),
+        ],
+      ),
     );
   }
 }

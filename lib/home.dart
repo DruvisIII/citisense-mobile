@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:citisense/friendly_errors.dart';
 import 'package:citisense/api_config.dart';
 
 import 'package:flutter/material.dart';
@@ -78,6 +79,10 @@ class _HomePageState extends State<HomePage> {
   List<Map<String, dynamic>> _announcements = [];
 
   bool _isLoadingAnnouncements = true;
+
+  /// Why announcements could not load (FriendlyErrors), when there are
+  /// none to show; null otherwise.
+  String? _announcementsError;
 
   // ============================================================
   // API URLS
@@ -434,6 +439,7 @@ class _HomePageState extends State<HomePage> {
 
       setState(() {
         _announcements = loadedAnnouncements;
+        _announcementsError = null;
 
         _isLoadingAnnouncements = false;
       });
@@ -445,6 +451,9 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         // A failed background refresh keeps the current list.
         if (!silent) _announcements = [];
+        if (_announcements.isEmpty) {
+          _announcementsError = FriendlyErrors.fromException(e);
+        }
         _isLoadingAnnouncements = false;
       });
     }
@@ -839,6 +848,23 @@ class _HomePageState extends State<HomePage> {
             child: CircularProgressIndicator(color: primaryBlue),
           ),
         ),
+      );
+    }
+
+    // ----------------------------------------------------------
+    // COULD NOT LOAD (e.g. no internet)
+    // ----------------------------------------------------------
+
+    if (_announcementsError != null && _announcements.isEmpty) {
+      return CitiErrorState(
+        message: _announcementsError!,
+        onRetry: () {
+          setState(() {
+            _isLoadingAnnouncements = true;
+            _announcementsError = null;
+          });
+          _loadAnnouncements();
+        },
       );
     }
 
@@ -1247,31 +1273,9 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildErrorPage() {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(25),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 55, color: AppColors.danger),
-
-            const SizedBox(height: 15),
-
-            Text(
-              _errorMessage ?? 'Something went wrong.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, fontFamily: appFontFamily),
-            ),
-
-            const SizedBox(height: 20),
-
-            ElevatedButton(
-              onPressed: () {
-                _loadUserData();
-              },
-              child: const Text('Try Again'),
-            ),
-          ],
-        ),
+      child: CitiErrorState(
+        message: _errorMessage ?? FriendlyErrors.server,
+        onRetry: _loadUserData,
       ),
     );
   }

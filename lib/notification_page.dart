@@ -481,16 +481,7 @@ class _NotificationPageState extends State<NotificationPage>
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const SizedBox(height: 80),
-            const Icon(Icons.cloud_off_outlined, color: textGrey, size: 48),
-            const SizedBox(height: 14),
-            Text(errorMessage!, textAlign: TextAlign.center),
-            Center(
-              child: TextButton(
-                onPressed: fetchNotifications,
-                child: const Text('Try Again'),
-              ),
-            ),
+            CitiErrorState(message: errorMessage!, onRetry: fetchNotifications),
           ],
         ),
       );
